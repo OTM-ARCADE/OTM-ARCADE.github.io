@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Particle Accelerator</title>
-<meta name="claude:search" content="A 3D particle accelerator simulator game. Inject proton, electron or lead beams into a big blocky ring, speed them up toward the speed of light, keep the magnets matched so the beam stays in the tube, and smash two beams together in the detector to discover particles like the Higgs boson. Looks like a chunky toy world with grass, trees, a river and an orange injector pad.">
+<meta name="claude:search" content="A 3D particle accelerator tycoon game. Start with one slow ball circling a giant blocky ring; every loop earns money. Buy more balls, faster magnets and bigger payouts, then build a detector to discover particles like the Higgs boson for cash prizes. Chunky toy world with grass, trees, a river and an orange injector pad. An idle or clicker style game.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
 <style>
-/* VOICE: playful toy-world science, chunky and bright, readouts honest.
-   IDEA: a blocky theme-park collider: one giant segmented ring you run from a control desk.
-   PICTURE: the 3D ring itself, filling the screen; beams light the glass slit as they pass.
-   COLOUR and TYPE: grass green, brick maroon ring, safety orange pad, cyan beam; Fredoka.
-   LAYOUT: full-screen 3D scene, control desk docked right (bottom sheet on phones). */
-:root{color-scheme:light;--desk:#1d2230;--desk2:#283044;--ink:#f3f5fb;--dim:#a9b2c8;--accent:#ffb02e;--beam:#5fe3ff;--bad:#ff6b6b;--good:#7ee081}
+/* VOICE: playful toy-world tycoon, chunky and bright, numbers that feel good to watch go up.
+   IDEA: a blocky theme-park collider you grow from one slow ball into a money machine.
+   PICTURE: the 3D ring itself, filling the screen; balls light the glass slit, cash pops at the pad.
+   COLOUR and TYPE: grass green, brick maroon ring, safety orange pad, cyan beam, money green; Fredoka.
+   LAYOUT: full-screen 3D scene, shop docked right (bottom sheet on phones), money top left. */
+:root{color-scheme:light;--desk:#1d2230;--desk2:#283044;--ink:#f3f5fb;--dim:#a9b2c8;--accent:#ffb02e;--beam:#5fe3ff;--bad:#ff6b6b;--good:#7ee081;--cash:#8dff7a}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;height:100%;overflow:hidden;background:#9fd3f0;font:15px/1.4 Fredoka,system-ui,sans-serif;color:var(--ink)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -22,160 +22,129 @@ html,body{margin:0;height:100%;overflow:hidden;background:#9fd3f0;font:15px/1.4 
 <style>
 #scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .hud{position:fixed;left:max(12px,env(safe-area-inset-left,0px));top:12px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
-.hud h1{margin:0;font-size:26px;line-height:1;font-weight:700;color:#fff;text-shadow:0 3px 0 #2c4a1c,0 0 10px rgba(0,0,0,.25)}
-.hud .big{background:rgba(29,34,48,.82);border-radius:12px;padding:8px 12px;font-size:15px;color:var(--dim)}
-.hud .big b{display:block;font-size:24px;color:#fff;font-variant-numeric:tabular-nums}
-.toast{position:fixed;left:50%;top:18%;transform:translate(-50%,-50%) scale(.96);background:var(--desk);border:3px solid var(--accent);border-radius:14px;padding:10px 18px;font-size:22px;font-weight:600;text-align:center;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;max-width:90vw}
+.hud h1{margin:0;font-size:24px;line-height:1;font-weight:700;color:#fff;text-shadow:0 3px 0 #2c4a1c,0 0 10px rgba(0,0,0,.25)}
+.hud .big{background:rgba(29,34,48,.84);border-radius:12px;padding:8px 12px;font-size:14px;color:var(--dim)}
+.hud .big b{display:block;font-size:22px;color:#fff;font-variant-numeric:tabular-nums}
+.hud .money b{font-size:34px;color:var(--cash)}
+.toast{position:fixed;left:50%;top:16%;transform:translate(-50%,-50%) scale(.96);background:var(--desk);border:3px solid var(--accent);border-radius:14px;padding:10px 18px;font-size:22px;font-weight:600;text-align:center;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;max-width:90vw}
 .toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
-.toast.bad{border-color:var(--bad)}.toast.win{border-color:var(--good)}
+.toast.win{border-color:var(--good)}
+.pop{position:fixed;font-weight:700;font-size:22px;color:var(--cash);text-shadow:0 2px 0 #1b3a12,0 0 6px rgba(0,0,0,.4);pointer-events:none;transform:translate(-50%,-50%);animation:rise 1.2s ease-out forwards}
+@keyframes rise{to{transform:translate(-50%,-160%);opacity:0}}
 </style>
 <canvas id="scene"></canvas>
 <div class="hud"><h1>Particle Accelerator</h1>
-  <div class="big">Beam energy<b id="hE">—</b></div>
-  <div class="big">Speed<b id="hV">—</b></div>
+  <div class="big money">Money<b id="hM">$0</b></div>
+  <div class="big">Income<b id="hI">$0 / sec</b></div>
+  <div class="big">Ball speed<b id="hV">—</b></div>
 </div>
 <div class="toast" id="toast"></div>
+<div id="pops"></div>
 
 <style>
 .desk{position:fixed;top:0;right:0;bottom:0;width:320px;background:var(--desk);overflow-y:auto;padding:14px 14px 24px;display:flex;flex-direction:column;gap:12px;box-shadow:-6px 0 0 rgba(0,0,0,.18)}
-.desk h2{margin:0 0 6px;font-size:16px;color:var(--accent);font-weight:600}
+.desk h2{margin:0 0 8px;font-size:16px;color:var(--accent);font-weight:600}
 .box{background:var(--desk2);border-radius:12px;padding:10px 12px}
 .row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
-.row+.row{margin-top:8px}
-button,select{font:inherit;font-size:15px;color:var(--ink);background:#3a4560;border:0;border-radius:10px;padding:10px 12px;min-height:44px;cursor:pointer;box-shadow:0 3px 0 #141824}
+button{font:inherit;font-size:15px;color:var(--ink);background:#3a4560;border:0;border-radius:10px;padding:10px 12px;min-height:44px;cursor:pointer;box-shadow:0 3px 0 #141824}
 button:active{transform:translateY(2px);box-shadow:0 1px 0 #141824}
-button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-button.go{background:var(--accent);color:#2b1a00;font-weight:600}
-button.stop{background:#a8433c}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 button[aria-pressed=true]{background:var(--beam);color:#06222b}
-select{flex:1}
-label{display:flex;flex-direction:column;gap:4px;width:100%;color:var(--dim);font-size:14px}
-input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.shop{display:grid;gap:8px}
+.buy{display:grid;grid-template-columns:1fr auto;gap:2px 10px;text-align:left;width:100%;background:#34405c;padding:10px 12px}
+.buy b{font-size:16px;font-weight:600}
+.buy .cost{grid-row:span 2;align-self:center;background:var(--cash);color:#13300b;border-radius:8px;padding:6px 10px;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.buy small{color:var(--dim);font-size:13px}
+.buy:disabled{cursor:not-allowed;opacity:.55}.buy:disabled .cost{background:#5a6478;color:#dfe4ee}
+.buy.maxed .cost{background:var(--accent);color:#2b1a00}
 .read{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:14px;color:var(--dim)}
 .read b{color:#fff;text-align:right;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
-.meter{position:relative;height:22px;border-radius:11px;background:linear-gradient(90deg,#a8433c 0 12%,#3a4560 12% 88%,#a8433c 88%);margin-top:6px}
-.meter i{position:absolute;top:3px;width:16px;height:16px;border-radius:50%;background:var(--beam);left:calc(50% - 8px);box-shadow:0 0 8px var(--beam)}
-.meter span{position:absolute;top:24px;font-size:12px;color:var(--dim)}
 .disc{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px}
 .disc li{display:flex;justify-content:space-between;gap:8px;color:#6e7891}
 .disc li.got{color:#fff}.disc li.got span:first-child::before{content:"★ ";color:var(--accent)}
 #evd{width:100%;aspect-ratio:1;display:block;border-radius:10px;background:#0b0e16}
+.confirm{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .tog{display:none}
 @media (max-width:700px){
-  .desk{top:auto;width:100%;height:46vh;border-radius:16px 16px 0 0;transition:transform .25s}
+  .desk{top:auto;width:100%;height:48vh;border-radius:16px 16px 0 0;transition:transform .25s}
   .desk.min{transform:translateY(calc(100% - 56px))}
   .tog{display:block;position:sticky;top:-14px;z-index:2;margin:-14px -14px 0;border-radius:16px 16px 0 0;background:var(--desk);box-shadow:none;width:calc(100% + 28px)}
-  .hud .big{font-size:13px;padding:6px 10px}.hud .big b{font-size:19px}.hud h1{font-size:20px}
+  .hud .big{font-size:12px;padding:5px 9px}.hud .big b{font-size:17px}.hud .money b{font-size:24px}.hud h1{font-size:18px}
 }
 </style>
 <aside class="desk" id="desk">
-  <button class="tog" id="tog" type="button">Control desk ▾</button>
-  <div class="box"><h2>Beams</h2>
-    <div class="row"><select id="kind" aria-label="Particle type">
-      <option value="p">Protons</option><option value="e">Electrons + positrons</option><option value="pb">Lead ions</option></select></div>
-    <div class="row"><button class="go" id="injA" type="button">Inject beam A ↻</button><button class="go" id="injB" type="button">Inject beam B ↺</button></div>
-    <div class="row"><button class="stop" id="dump" type="button">Dump both beams</button></div>
-  </div>
-  <div class="box"><h2>Accelerate</h2>
-    <label>RF cavity power: <span id="rfV">60%</span><input id="rf" type="range" min="0" max="100" value="60"></label>
-    <div class="row"><button id="rfOn" type="button" aria-pressed="false">RF cavities: OFF</button></div>
-  </div>
-  <div class="box"><h2>Bending magnets</h2>
-    <div class="row"><button id="auto" type="button" aria-pressed="true">Auto magnets: ON</button></div>
-    <label>Magnet field: <span id="bV">0.00 T</span><input id="bf" type="range" min="0" max="900" value="0"></label>
-    <div class="read"><span>Field needed</span><b id="bNeed">—</b></div>
-    <div class="meter" aria-label="Beam position in the tube"><i id="pos"></i><span style="left:0">wall</span><span style="left:50%;transform:translateX(-50%)">center</span><span style="right:0">wall</span></div>
-  </div>
-  <div class="box" style="margin-top:6px"><h2>Readouts</h2>
+  <button class="tog" id="tog" type="button">Shop ▾</button>
+  <div class="box"><h2>Shop</h2><div class="shop" id="shop"></div></div>
+  <div class="box"><h2>Your accelerator</h2>
     <div class="read">
-      <span>Beam A</span><b id="rA">off</b><span>Beam B</span><b id="rB">off</b>
-      <span>Lorentz factor γ</span><b id="rG">—</b><span>Laps per second</span><b id="rL">—</b>
-      <span>Collision energy</span><b id="rC">—</b><span>Collisions</span><b id="rN">0</b>
+      <span>Balls</span><b id="rB">1</b><span>Each loop pays</span><b id="rP">$100</b>
+      <span>Loops so far</span><b id="rL">0</b><span>Total earned</span><b id="rT">$0</b>
     </div>
   </div>
-  <div class="box"><h2>Detector</h2><canvas id="evd" width="300" height="300"></canvas></div>
-  <div class="box"><h2>Discoveries</h2><ul class="disc" id="disc"></ul></div>
+  <div class="box" id="detBox" hidden><h2>Detector</h2><canvas id="evd" width="300" height="300"></canvas></div>
+  <div class="box" id="discBox" hidden><h2>Discoveries</h2><ul class="disc" id="disc"></ul></div>
   <div class="box"><h2>Camera</h2>
-    <div class="row"><button id="camO" type="button" aria-pressed="true">Orbit</button><button id="camR" type="button" aria-pressed="false">Ride the beam</button><button id="camD" type="button" aria-pressed="false">Detector</button></div>
+    <div class="row"><button id="camO" type="button" aria-pressed="true">Orbit</button><button id="camR" type="button" aria-pressed="false">Ride a ball</button><button id="camD" type="button" aria-pressed="false">Detector</button></div>
     <p style="margin:8px 0 0;color:var(--dim);font-size:13px">Drag to turn the view, scroll or pinch to zoom.</p>
+  </div>
+  <div class="box"><h2>Save</h2>
+    <p style="margin:0;color:var(--dim);font-size:13px">Your accelerator saves by itself in this browser. While you're away it earns half speed, for up to 4 hours.</p>
+    <div class="confirm"><button id="reset" type="button">Start over</button><span id="sure" hidden><button id="yes" type="button" style="background:#a8433c">Yes, erase it</button> <button id="no" type="button">Keep it</button></span></div>
   </div>
 </aside>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
-// ================= physics =================
-// Real-ish numbers: a 27 km ring with a 2.8 km bending radius, like the biggest real collider.
-const RHO = 2804, CIRC = 26659, C = 299792458;
-const KINDS = {
-  p:  { name: 'Protons', anti: 'Protons', m: 0.938272, q: 1, A: 1, inj: 450, col: 0x5fe3ff },
-  e:  { name: 'Electrons', anti: 'Positrons', m: 0.000511, q: 1, A: 1, inj: 20, col: 0x8dff7a },
-  pb: { name: 'Lead ions', anti: 'Lead ions', m: 193.687, q: 82, A: 208, inj: 36900, col: 0xffa64d },
-};
-const FOUND = [ // discoveries: name, energy needed (GeV, in the actual quark/electron collision), how rare
-  ['Pion', 0.14, .3], ['Kaon', 0.49, .2], ['J/psi meson', 3.1, .1], ['Upsilon meson', 9.46, .07],
-  ['W boson', 80.4, .035], ['Z boson', 91.2, .04], ['Higgs boson', 125, .012], ['Top quark pair', 346, .01], ['Quark-gluon plasma', 0, .03],
+const $ = (id) => document.getElementById(id);
+// ================= the game =================
+const FOUND = [ // discoveries: name, speed level needed, cash prize
+  ['Pion', 2, 5e3], ['Kaon', 4, 2e4], ['J/psi meson', 7, 1e5], ['Upsilon meson', 10, 5e5],
+  ['W boson', 13, 2.5e6], ['Z boson', 15, 1e7], ['Higgs boson', 19, 1e8], ['Top quark pair', 22, 5e8], ['Quark-gluon plasma', 25, 5e9],
 ];
-const S = { kind: 'p', beams: [null, null], rf: false, rfPow: .6, auto: true, B: 0, events: 0, found: new Set(), tCol: 0 };
-try { const s = JSON.parse(localStorage.getItem('otm-accel') || '{}'); if (Array.isArray(s.found)) S.found = new Set(s.found); if (KINDS[s.kind]) S.kind = s.kind; } catch (e) {}
-const saveFound = () => { try { localStorage.setItem('otm-accel', JSON.stringify({ found: [...S.found], kind: S.kind })); } catch (e) {} };
-const K = () => KINDS[S.kind];
-const gammaOf = (E) => 1 + E / K().m;                                   // E = kinetic energy of the whole particle (GeV)
-const oneMinusBeta = (g) => g > 1e4 ? 1 / (2 * g * g) : 1 - Math.sqrt(1 - 1 / (g * g));
-const momentum = (E) => Math.sqrt((E + K().m) ** 2 - K().m ** 2);       // GeV/c
-const bNeeded = (E) => momentum(E) / (0.2998 * K().q * RHO);            // tesla
-const fmtE = (g) => g < 1 ? (g * 1000).toFixed(g < .1 ? 1 : 0) + ' MeV' : g < 1000 ? g.toFixed(g < 10 ? 2 : 1) + ' GeV' : (g / 1000).toFixed(g < 1e4 ? 2 : 1) + ' TeV';
-function fmtSpeed(g) { const omb = oneMinusBeta(g); if (omb > .01) return ((1 - omb) * 100).toFixed(2) + '% of light';
-  const nines = Math.max(2, Math.min(12, Math.floor(-Math.log10(omb)) + 1)); return ((1 - omb) * 100).toFixed(nines) + '% of light'; }
+const MAX_BALLS = 40, MAX_SPEED = 25, DET_COST = 25000, START = { money: 0, balls: 1, speed: 0, value: 0, det: false, found: [], loops: 0, total: 0, t: 0 };
+let G = Object.assign({}, START);
+try { const s = JSON.parse(localStorage.getItem('otm-accel-tycoon') || 'null'); if (s && typeof s.money === 'number') G = Object.assign({}, START, s); } catch (e) {}
+const save = () => { G.t = Date.now(); try { localStorage.setItem('otm-accel-tycoon', JSON.stringify(G)); } catch (e) {} };
 
-function inject(i) {
-  const k = K(); S.beams[i] = { E: k.inj, off: 0, phase: i ? Math.PI : 0, dir: i ? -1 : 1 };
-  if (S.auto) S.B = Math.max(S.B, bNeeded(k.inj));
-  linacShot(i); toast((i ? 'Beam B (' + k.anti + ')' : 'Beam A (' + k.name + ')') + ' injected at ' + fmtE(k.inj));
+const omega = () => 0.12 * 1.22 ** G.speed;                 // radians per second: level 0 is a slow ~52 s loop
+const beta = () => 1 - 0.8 ** (G.speed + 1);                // shown as a share of light speed
+const pay = () => Math.round(100 * 1.5 ** G.value);          // dollars per loop per ball
+const income = () => G.balls * omega() / (2 * Math.PI) * pay();
+const cost = {
+  balls: () => Math.round(250 * 1.7 ** (G.balls - 1)),
+  speed: () => Math.round(300 * 1.9 ** G.speed),
+  value: () => Math.round(500 * 2.1 ** G.value),
+};
+const money = (n) => { if (n < 10 && n % 1) return '$' + n.toFixed(2); n = Math.floor(n); const u = [[1e12, 'T'], [1e9, 'B'], [1e6, 'M'], [1e3, 'K']]; if (n >= 1e4) for (const [v, s] of u) if (n >= v) return '$' + (n / v).toFixed(n / v < 100 ? 2 : 1) + s; return '$' + n.toLocaleString(); };
+const speedText = () => { const b = beta(); if (b < .999) return (b * 100).toFixed(1) + '% of light'; return (b * 100).toFixed(Math.min(8, Math.ceil(-Math.log10(1 - b)))) + '% of light'; };
+
+// while you were away
+if (G.t) { const away = Math.min(4 * 3600, (Date.now() - G.t) / 1000); const earned = Math.floor(income() * away * 0.5);
+  if (away > 30 && earned > 0) { G.money += earned; G.total += earned; setTimeout(() => toast('While you were away: +' + money(earned), 'win'), 600); } }
+
+function buy(what) {
+  if (what === 'det') { if (G.det || G.money < DET_COST) return; G.money -= DET_COST; G.det = true; toast('Detector built! Collisions can now discover particles', 'win'); }
+  else { const c = cost[what](); if (G.money < c) return; if (what === 'balls' && G.balls >= MAX_BALLS) return; if (what === 'speed' && G.speed >= MAX_SPEED) return;
+    G.money -= c; G[what]++; if (what === 'balls') { linacShot(); resync(); } if (what === 'speed') resync(); }
+  save(); renderShop(); renderSide();
 }
-function lose(i, why) {
-  const b = S.beams[i]; if (!b) return; const a = b.phase; S.beams[i] = null;
-  sparks(Math.cos(a) * (R + 1.5 * Math.sign(b.off)), RING_Y, Math.sin(a) * (R + 1.5 * Math.sign(b.off)), 0xff7a3c, 160);
-  toast('BEAM ' + (i ? 'B' : 'A') + ' LOST: ' + why, 'bad');
+function loopDone() { // one ball finished a lap past the pad
+  const p = pay(); G.money += p; G.total += p; G.loops++;
+  popCash('+' + money(p));
+  if (G.det) collide();
 }
-function stepPhysics(dt) {
-  const k = K(); let maxE = 0;
-  S.beams.forEach((b, i) => {
-    if (!b) return;
-    // RF cavities push the energy up; electrons radiate energy away in the bends (synchrotron light), so they top out
-    let rate = S.rf ? 0.33 * S.rfPow : 0;
-    if (S.kind === 'e') rate -= 0.33 * (b.E / 104) ** 3;
-    b.E = Math.max(k.inj * 0.5, b.E * Math.exp(rate * dt));
-    const need = bNeeded(b.E);
-    if (S.auto) S.B += (Math.min(9, need) - S.B) * Math.min(1, dt * 6);
-    // too little field: the beam drifts outward; too much: inward. Hit the wall and it's gone.
-    b.off = (need - S.B) / Math.max(need, 1e-6) * 8;
-    if (S.auto && need > 9) b.off = (need - 9) / need * 8;
-    if (Math.abs(b.off) > 1) lose(i, b.off > 0 ? 'magnets too weak, it hit the outer wall' : 'magnets too strong, it hit the inner wall');
-    maxE = Math.max(maxE, b.E);
-  });
-  // collisions in the detector when both beams are circulating
-  const [A, Bm] = S.beams;
-  if (A && Bm) {
-    S.tCol -= dt;
-    if (S.tCol <= 0) { S.tCol = 0.35 + Math.random() * 0.25; collide(A.E + Bm.E); }
-  }
-  return maxE;
-}
-function collide(Ecm) {
-  S.events++;
-  // protons and ions are bags of quarks: only part of their energy goes into one collision
-  const eff = S.kind === 'e' ? Ecm : S.kind === 'p' ? Ecm * 0.12 : Ecm / 208 * 0.12;
-  drawEvent(Ecm, eff); burst();
-  for (const [n, need, odds] of FOUND) {
-    if (S.found.has(n)) continue;
-    const ok = n === 'Quark-gluon plasma' ? S.kind === 'pb' && Ecm / 208 > 100 : eff >= need;
-    if (ok && Math.random() < odds) { S.found.add(n); saveFound(); renderDisc(); toast('Discovery: ' + n + '!', 'win'); break; }
+function collide() {
+  drawEvent(); burst();
+  for (const [n, lvl, prize] of FOUND) {
+    if (G.found.includes(n) || G.speed < lvl) continue;
+    if (Math.random() < 0.25 / Math.sqrt(G.balls)) { G.found.push(n); G.money += prize; G.total += prize; save(); renderSide(); toast('Discovery: ' + n + '!  +' + money(prize), 'win'); }
+    break; // one try per collision, lightest undiscovered particle first
   }
 }
 
 // ================= 3D world =================
-const cv = document.getElementById('scene');
+const cv = $('scene');
 const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fd3f0); scene.fog = new THREE.Fog(0x9fd3f0, 220, 520);
@@ -187,7 +156,6 @@ sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -11
 
 const tex = (w, h, draw, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); } return t; };
 const rnd = (a, b) => a + Math.random() * (b - a);
-// brick wall panel with a dark grate in the middle (each ring segment gets one)
 const wallTex = tex(64, 64, (g, w, h) => {
   g.fillStyle = '#7a3a36'; g.fillRect(0, 0, w, h);
   for (let y = 0; y < h; y += 8) for (let x = (y / 8) % 2 * 6; x < w; x += 12) { g.fillStyle = Math.random() < .5 ? '#86433e' : '#6d322f'; g.fillRect(x, y, 11, 7); }
@@ -197,7 +165,6 @@ const wallTex = tex(64, 64, (g, w, h) => {
 const grassTex = tex(64, 64, (g, w, h) => { g.fillStyle = '#5daa3a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { g.fillStyle = Math.random() < .5 ? '#66b542' : '#529a33'; g.fillRect(rnd(0, w) | 0, rnd(0, h) | 0, 2, 2); } }, 60);
 const padTex = tex(64, 64, (g, w, h) => { g.fillStyle = '#e8701a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f58d2a'; for (let i = -64; i < 64; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 8, 0); g.lineTo(i + 72, 64); g.lineTo(i + 64, 64); g.fill(); } }, 4);
 
-// ground, river
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshLambertMaterial({ map: grassTex })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
 const riverX = (z) => 78 + 16 * Math.sin(z / 45);
 { const pts = [], idx = []; let n = 0; for (let z = -450; z <= 450; z += 6, n++) { const x = riverX(z); pts.push(x - 11, 0.06, z, x + 11, 0.06, z); if (n) idx.push((n - 1) * 2, n * 2, (n - 1) * 2 + 1, (n - 1) * 2 + 1, n * 2, n * 2 + 1); }
@@ -219,8 +186,8 @@ const parts = [
   [new THREE.BoxGeometry(0.5, 0.3, (W - SLIT) / 2 + 0.3), bandMat, 0.4 + H + 0.1, -(SLIT / 2 + (W - SLIT) / 4 + 0.15), true],
 ];
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), YAX = new THREE.Vector3(0, 1, 0);
-function place(mesh, i, a, y, inward, along) { // inward: offset toward the ring center; along: offset along the ring
-  const th = -(a + Math.PI / 2); Q.setFromAxisAngle(YAX, th);
+function place(mesh, i, a, y, inward, along) {
+  Q.setFromAxisAngle(YAX, -(a + Math.PI / 2));
   const r = R - inward, tx = -Math.sin(a), tz = Math.cos(a);
   V.set(Math.cos(a) * r + tx * (along || 0), y, Math.sin(a) * r + tz * (along || 0)); M.compose(V, Q, ONE); mesh.setMatrixAt(i, M);
 }
@@ -229,9 +196,7 @@ for (const [geo, mat, y, z, joint] of parts) {
   for (let i = 0; i < N; i++) place(m, i, i / N * Math.PI * 2, y, z, joint ? segL / 2 : 0);
   scene.add(m);
 }
-// foundation
 { const f = new THREE.Mesh(new THREE.RingGeometry(R - W / 2 - 1, R + W / 2 + 1, 120), new THREE.MeshLambertMaterial({ color: 0x8c8a86 })); f.rotation.x = -Math.PI / 2; f.position.y = 0.12; f.receiveShadow = true; scene.add(f); }
-// glass slit: lights up where the bunches are
 const glass = new THREE.InstancedMesh(new THREE.BoxGeometry(segL, 0.2, SLIT), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85 }), N);
 const glassCol = new Float32Array(N * 3), baseGlass = new THREE.Color(0x2b3d4a), tmpC = new THREE.Color();
 for (let i = 0; i < N; i++) { place(glass, i, i / N * Math.PI * 2, 0.4 + H - T / 2, 0); glass.setColorAt(i, baseGlass); }
@@ -249,132 +214,140 @@ scene.add(glass);
     M.compose(V.set(x, 2.5 * s, z), Q, S3); trunk.setMatrixAt(i, M); M.compose(V.set(x, 7 * s, z), Q, S3); leafA.setMatrixAt(i, M); M.compose(V.set(x, 10.5 * s, z), Q, S3); leafB.setMatrixAt(i, M); });
   for (const m of [trunk, leafA, leafB]) { m.castShadow = true; scene.add(m); } }
 
-// orange injector pad with the linear accelerator (LINAC) that feeds the ring
+// orange injector pad (the finish line, where loops pay out) with the LINAC that launches new balls
 const box = (w, h, d, color, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat || new THREE.MeshLambertMaterial({ color })); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
 box(44, 0.5, 24, 0, 0, 0.25, R - 20, new THREE.MeshLambertMaterial({ map: padTex }));
-box(30, 2.4, 2.4, 0x9aa3ad, -2, 1.6, R - 9);                                       // the LINAC tube
-for (let i = 0; i < 6; i++) box(1, 3.2, 3.2, 0x5d6673, -15 + i * 5.2, 1.6, R - 9);  // RF rings on it
-box(10, 6, 8, 0xe9e4da, 14, 3, R - 25); box(10.6, 1, 8.6, 0x9b4b3a, 14, 6.4, R - 25); // control room
-box(4, 3, 0.2, 0x7fc8ff, 14, 3.4, R - 20.9);
-// the detector, straddling the ring on the far side
-{ const g = new THREE.Group(); g.position.set(0, RING_Y, -R);
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 16, 8), new THREE.MeshLambertMaterial({ color: 0x8e99a6 })); body.rotation.z = Math.PI / 2; g.add(body);
-  for (const s of [-1, 1]) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 1.2, 8), new THREE.MeshLambertMaterial({ color: 0xf2c230 })); cap.rotation.z = Math.PI / 2; cap.position.x = s * 8.4; g.add(cap); }
-  for (let i = 0; i < 8; i++) { const fin = new THREE.Mesh(new THREE.BoxGeometry(14, 1, 1), new THREE.MeshLambertMaterial({ color: 0x5d6673 })); const a = i / 8 * Math.PI * 2 + Math.PI / 8; fin.position.set(0, Math.sin(a) * 8.1, Math.cos(a) * 8.1); g.add(fin); }
-  g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); scene.add(g); }
+box(30, 2.4, 2.4, 0x9aa3ad, -2, 1.6, R - 9);
+for (let i = 0; i < 6; i++) box(1, 3.2, 3.2, 0x5d6673, -15 + i * 5.2, 1.6, R - 9);
+box(10, 6, 8, 0xe9e4da, 14, 3, R - 25); box(10.6, 1, 8.6, 0x9b4b3a, 14, 6.4, R - 25); box(4, 3, 0.2, 0x7fc8ff, 14, 3.4, R - 20.9);
+box(0.6, 7, 0.6, 0xffffff, 0, 3.5, R + 4.2); box(0.6, 7, 0.6, 0xffffff, 0, 3.5, R - 4.2);   // finish-line posts
+box(0.6, 0.8, 9, 0x8dff7a, 0, 7, R);                                                          // and the green banner across
+// the detector (hidden until you buy it)
+const det = new THREE.Group(); det.position.set(0, RING_Y, -R); det.visible = false;
+{ const body = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 16, 8), new THREE.MeshLambertMaterial({ color: 0x8e99a6 })); body.rotation.z = Math.PI / 2; det.add(body);
+  for (const s of [-1, 1]) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 1.2, 8), new THREE.MeshLambertMaterial({ color: 0xf2c230 })); cap.rotation.z = Math.PI / 2; cap.position.x = s * 8.4; det.add(cap); }
+  for (let i = 0; i < 8; i++) { const fin = new THREE.Mesh(new THREE.BoxGeometry(14, 1, 1), new THREE.MeshLambertMaterial({ color: 0x5d6673 })); const a = i / 8 * Math.PI * 2 + Math.PI / 8; fin.position.set(0, Math.sin(a) * 8.1, Math.cos(a) * 8.1); det.add(fin); }
+  det.traverse((o) => { o.castShadow = o.receiveShadow = true; }); scene.add(det); }
 
-// ================= beams =================
+// ================= balls =================
 const glowTex = tex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
 glowTex.magFilter = THREE.LinearFilter;
-const BUNCH = 12, TRAIL = 16, NP = BUNCH * TRAIL;
-const beamPts = [0, 1].map(() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NP * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NP * 3), 3));
-  const p = new THREE.Points(g, new THREE.PointsMaterial({ size: 1.6, map: glowTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); p.frustumCulled = false; scene.add(p); return p; });
-// sparks and collision bursts share one particle system
+const TRAIL = 16, NP = MAX_BALLS * TRAIL;
+const ballGeo = new THREE.BufferGeometry(); ballGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NP * 3), 3)); ballGeo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NP * 3), 3));
+const ballPts = new THREE.Points(ballGeo, new THREE.PointsMaterial({ size: 2.2, map: glowTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); ballPts.frustumCulled = false; scene.add(ballPts);
 const FX = 900, fxPos = new Float32Array(FX * 3), fxCol = new Float32Array(FX * 3), fx = [];
 const fxGeo = new THREE.BufferGeometry(); fxGeo.setAttribute('position', new THREE.BufferAttribute(fxPos, 3)); fxGeo.setAttribute('color', new THREE.BufferAttribute(fxCol, 3));
 const fxPoints = new THREE.Points(fxGeo, new THREE.PointsMaterial({ size: 1.2, map: glowTex, vertexColors: true, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })); fxPoints.frustumCulled = false; scene.add(fxPoints);
 function sparks(x, y, z, color, n, speed, grav) { const c = new THREE.Color(color); for (let i = 0; i < n; i++) { if (fx.length >= FX) fx.shift(); const a = rnd(0, 6.28), b = rnd(-1, 1), s = rnd(.3, 1) * (speed || 14);
-  fx.push({ x, y, z, vx: Math.cos(a) * Math.sqrt(1 - b * b) * s, vy: b * s + (grav ? 6 : 0), vz: Math.sin(a) * Math.sqrt(1 - b * b) * s, life: rnd(.6, 1.3), max: 1.3, c: c.clone().offsetHSL(rnd(-.05, .05), 0, 0), g: grav !== false }); } }
-const burst = () => { const cols = [0xffe066, 0x5fe3ff, 0xff6bd6, 0x8dff7a]; for (let k = 0; k < 4; k++) sparks(0, RING_Y, -R, cols[k], 22, 22, false); };
-let linac = null; const linacShot = (i) => { linac = { t: 0, i }; };
+  fx.push({ x, y, z, vx: Math.cos(a) * Math.sqrt(1 - b * b) * s, vy: b * s, vz: Math.sin(a) * Math.sqrt(1 - b * b) * s, life: rnd(.6, 1.3), max: 1.3, c: c.clone().offsetHSL(rnd(-.05, .05), 0, 0), g: grav }); } }
+const burst = () => { for (const c of [0xffe066, 0x5fe3ff, 0xff6bd6, 0x8dff7a]) sparks(0, RING_Y, -R, c, 14, 22, false); };
+let linac = null; const linacShot = () => { linac = { t: 0 }; };
+// the balls are evenly spaced; "lead" is how far the first one has gone. Each time lead passes the next ball-gap, one ball crosses the pad.
+const PAD_A = Math.PI / 2;
+let lead = 0, credited = 0;
+const resync = () => { credited = Math.floor(lead * G.balls / (2 * Math.PI)); };
+const ballColor = () => new THREE.Color().setHSL(0.53 - Math.min(G.speed, MAX_SPEED) / MAX_SPEED * 0.42, 1, 0.62);
 
 // ================= camera =================
 const view = { mode: 'orbit', yaw: -0.5, pitch: 0.55, dist: 150, target: new THREE.Vector3(0, 0, 0) };
-let drag = null; const pts = new Map();
-cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); drag = { x: e.clientX, y: e.clientY }; });
-cv.addEventListener('pointermove', (e) => { if (!pts.has(e.pointerId)) return; const prev = pts.get(e.pointerId);
-  if (pts.size === 2) { const [o] = [...pts.entries()].filter(([id]) => id !== e.pointerId); const d0 = Math.hypot(prev[0] - o[1][0], prev[1] - o[1][1]), d1 = Math.hypot(e.clientX - o[1][0], e.clientY - o[1][1]); view.dist = Math.min(320, Math.max(20, view.dist * d0 / Math.max(1, d1))); }
+const ptrs = new Map();
+cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, [e.clientX, e.clientY]); });
+cv.addEventListener('pointermove', (e) => { if (!ptrs.has(e.pointerId)) return; const prev = ptrs.get(e.pointerId);
+  if (ptrs.size === 2) { const o = [...ptrs.entries()].find(([id]) => id !== e.pointerId)[1]; const d0 = Math.hypot(prev[0] - o[0], prev[1] - o[1]), d1 = Math.hypot(e.clientX - o[0], e.clientY - o[1]); view.dist = Math.min(320, Math.max(20, view.dist * d0 / Math.max(1, d1))); }
   else { view.yaw -= (e.clientX - prev[0]) * 0.006; view.pitch = Math.min(1.45, Math.max(0.08, view.pitch + (e.clientY - prev[1]) * 0.005)); }
-  pts.set(e.pointerId, [e.clientX, e.clientY]); });
-const up = (e) => { pts.delete(e.pointerId); }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  ptrs.set(e.pointerId, [e.clientX, e.clientY]); });
+const up = (e) => ptrs.delete(e.pointerId); cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
 cv.addEventListener('wheel', (e) => { e.preventDefault(); view.dist = Math.min(320, Math.max(20, view.dist * (1 + Math.sign(e.deltaY) * 0.1))); }, { passive: false });
-function setCam(mode) { view.mode = mode; for (const [id, m] of [['camO', 'orbit'], ['camR', 'ride'], ['camD', 'det']]) $(id).setAttribute('aria-pressed', String(mode === m));
-  if (mode === 'det') { view.target.set(0, 4, -R); view.dist = 45; view.pitch = 0.35; view.yaw = -0.3; } if (mode === 'orbit') { view.target.set(0, 0, 0); view.dist = 150; view.pitch = .55; }
-  if (mode === 'ride' && !S.beams[0] && !S.beams[1]) toast('Inject a beam to ride it'); }
+function setCam(mode) { if (mode === 'det' && !G.det) { toast('Build the detector first'); return; } view.mode = mode; for (const [id, m] of [['camO', 'orbit'], ['camR', 'ride'], ['camD', 'det']]) $(id).setAttribute('aria-pressed', String(mode === m));
+  if (mode === 'det') { view.target.set(0, 4, -R); view.dist = 45; view.pitch = 0.35; view.yaw = -0.3; } if (mode === 'orbit') { view.target.set(0, 0, 0); view.dist = 150; view.pitch = .55; } }
 
 // ================= UI =================
-const $ = (id) => document.getElementById(id);
-let toastT; function toast(msg, kind) { const t = $('toast'); t.textContent = msg; t.className = 'toast on ' + (kind || ''); clearTimeout(toastT); toastT = setTimeout(() => { t.className = 'toast ' + (kind || ''); }, 2600); }
-function renderDisc() { $('disc').innerHTML = FOUND.map(([n, need]) => { const got = S.found.has(n); const what = n === 'Quark-gluon plasma' ? 'lead ions, 100+ TeV' : fmtE(need) + (n === 'Top quark pair' ? ' pair' : '');
-  return `<li class="${got ? 'got' : ''}"><span>${got ? n : '???'}</span><span>${what}</span></li>`; }).join('') + `<li style="color:var(--dim);margin-top:4px">${S.found.size} of ${FOUND.length} discovered</li>`; }
-$('kind').value = S.kind;
-$('kind').onchange = () => { S.beams = [null, null]; S.kind = $('kind').value; S.B = 0; saveFound(); toast('Switched to ' + K().name + '. Beams dumped.'); };
-$('injA').onclick = () => inject(0); $('injB').onclick = () => inject(1);
-$('dump').onclick = () => { if (S.beams[0] || S.beams[1]) toast('Beams dumped safely'); S.beams = [null, null]; S.rf = false; syncRf(); };
-const syncRf = () => { $('rfOn').setAttribute('aria-pressed', String(S.rf)); $('rfOn').textContent = 'RF cavities: ' + (S.rf ? 'ON' : 'OFF'); };
-$('rfOn').onclick = () => { S.rf = !S.rf; syncRf(); }; $('rf').oninput = () => { S.rfPow = $('rf').value / 100; $('rfV').textContent = $('rf').value + '%'; };
-$('auto').onclick = () => { S.auto = !S.auto; $('auto').setAttribute('aria-pressed', String(S.auto)); $('auto').textContent = 'Auto magnets: ' + (S.auto ? 'ON' : 'OFF'); if (!S.auto) toast('Manual magnets: raise the field as the beam speeds up'); };
-$('bf').oninput = () => { if (S.auto) $('auto').click(); S.B = $('bf').value / 100; };
+let toastT; function toast(msg, kind) { const t = $('toast'); t.textContent = msg; t.className = 'toast on ' + (kind || ''); clearTimeout(toastT); toastT = setTimeout(() => { t.className = 'toast ' + (kind || ''); }, 2800); }
+const popV = new THREE.Vector3();
+function popCash(text) { // floating "+$100" over the finish line
+  if (document.querySelectorAll('.pop').length > 12) return;
+  popV.set(Math.cos(PAD_A) * R, RING_Y + 6, Math.sin(PAD_A) * R).project(cam); if (popV.z > 1) return;
+  const d = document.createElement('div'); d.className = 'pop'; d.textContent = text;
+  d.style.left = (popV.x * .5 + .5) * innerWidth + rnd(-20, 20) + 'px'; d.style.top = (-popV.y * .5 + .5) * innerHeight + 'px';
+  $('pops').appendChild(d); setTimeout(() => d.remove(), 1200);
+}
+const SHOP = [
+  ['balls', 'More balls', () => G.balls >= MAX_BALLS ? 'Ring is full (' + MAX_BALLS + ')' : G.balls + ' → ' + (G.balls + 1) + ' balls', () => G.balls >= MAX_BALLS],
+  ['speed', 'Faster magnets', () => G.speed >= MAX_SPEED ? 'Max speed' : 'Level ' + G.speed + ' → ' + (G.speed + 1) + ' · loops 22% faster', () => G.speed >= MAX_SPEED],
+  ['value', 'Bigger payout', () => money(pay()) + ' → ' + money(Math.round(100 * 1.5 ** (G.value + 1))) + ' per loop', () => false],
+  ['det', 'Build the detector', () => G.det ? 'Built: balls collide and find particles' : 'Discover particles for big cash prizes', () => G.det],
+];
+function renderShop() {
+  $('shop').innerHTML = SHOP.map(([id, name, info, maxed]) => { const c = id === 'det' ? DET_COST : cost[id](), done = maxed();
+    return `<button class="buy${done ? ' maxed' : ''}" type="button" data-buy="${id}" ${done || G.money < c ? 'disabled' : ''}><b>${name}</b><span class="cost">${done ? (id === 'det' ? 'Owned' : 'MAX') : money(c)}</span><small>${info()}</small></button>`; }).join('');
+}
+$('shop').addEventListener('click', (e) => { const b = e.target.closest('[data-buy]'); if (b) buy(b.dataset.buy); });
+function renderSide() {
+  $('detBox').hidden = $('discBox').hidden = !G.det; det.visible = G.det;
+  $('disc').innerHTML = FOUND.map(([n, lvl, prize]) => { const got = G.found.includes(n);
+    return `<li class="${got ? 'got' : ''}"><span>${got ? n : '???'}</span><span>${got ? money(prize) : 'speed ' + lvl}</span></li>`; }).join('') + `<li style="color:var(--dim);margin-top:4px">${G.found.length} of ${FOUND.length} found · faster balls find heavier particles</li>`;
+}
 $('camO').onclick = () => setCam('orbit'); $('camR').onclick = () => setCam('ride'); $('camD').onclick = () => setCam('det');
 $('tog').onclick = () => $('desk').classList.toggle('min');
+$('reset').onclick = () => { $('sure').hidden = false; }; $('no').onclick = () => { $('sure').hidden = true; };
+$('yes').onclick = () => { G = Object.assign({}, START, { found: [] }); lead = 0; resync(); save(); $('sure').hidden = true; renderShop(); renderSide(); toast('Fresh start: one slow ball'); };
 
-// event display: the detector seen end-on, with the tracks of the last collision
 const ev = $('evd'), eg = ev.getContext('2d');
-function drawEvent(Ecm, eff) {
+function drawEvent() {
   const w = ev.width, c = w / 2; eg.fillStyle = '#0b0e16'; eg.fillRect(0, 0, w, w);
   for (const [r, col] of [[40, '#22314a'], [80, '#2a3d22'], [120, '#3a2a22'], [145, '#30303a']]) { eg.strokeStyle = col; eg.lineWidth = r === 145 ? 6 : 14; eg.beginPath(); eg.arc(c, c, r, 0, 7); eg.stroke(); }
-  const n = Math.min(70, 6 + Math.round(Math.log10(eff + 1) * 14)), cols = ['#ffe066', '#5fe3ff', '#ff6bd6', '#8dff7a', '#ffffff'];
-  for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), len = rnd(30, 140), curve = rnd(-1, 1) * 80 / (1 + eff / 50); eg.strokeStyle = cols[i % 5]; eg.lineWidth = 1.5; eg.beginPath(); eg.moveTo(c, c);
+  const n = 8 + G.speed * 2, cols = ['#ffe066', '#5fe3ff', '#ff6bd6', '#8dff7a', '#ffffff'];
+  for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), len = rnd(30, 140), curve = rnd(-1, 1) * 80 / (1 + G.speed / 4); eg.strokeStyle = cols[i % 5]; eg.lineWidth = 1.5; eg.beginPath(); eg.moveTo(c, c);
     eg.quadraticCurveTo(c + Math.cos(a) * len / 2 - Math.sin(a) * curve, c + Math.sin(a) * len / 2 + Math.cos(a) * curve, c + Math.cos(a) * len, c + Math.sin(a) * len); eg.stroke(); }
-  eg.fillStyle = '#fff'; eg.font = '600 15px Fredoka, sans-serif'; eg.fillText('Event #' + S.events + ' · ' + fmtE(Ecm), 10, 22);
+  eg.fillStyle = '#fff'; eg.font = '600 15px Fredoka, sans-serif'; eg.fillText('Collision #' + G.loops.toLocaleString(), 10, 22);
 }
-drawEvent(0, 0); eg.fillStyle = '#0b0e16'; eg.fillRect(0, 0, 300, 30); eg.fillStyle = '#a9b2c8'; eg.font = '15px Fredoka, sans-serif'; eg.fillText('Collide two beams to see events', 10, 22);
-renderDisc(); syncRf();
+drawEvent(); renderShop(); renderSide(); resync();
 
 // ================= loop =================
-let last = performance.now(), uiT = 0;
+let last = performance.now(), uiT = 0, saveT = 5;
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
-  const maxE = stepPhysics(dt), k = K();
-  // move bunches: visible speed grows with real speed so you can see it speed up
-  for (let i = 0; i < N; i++) { glassCol[i * 3] *= 0.86; glassCol[i * 3 + 1] *= 0.86; glassCol[i * 3 + 2] *= 0.86; }
-  S.beams.forEach((b, bi) => {
-    const pts = beamPts[bi], P = pts.geometry.attributes.position.array, Cc = pts.geometry.attributes.color.array;
-    if (!b) { Cc.fill(0); pts.geometry.attributes.color.needsUpdate = true; return; }
-    const beta = 1 - oneMinusBeta(gammaOf(b.E)), w = (0.25 + 1.55 * beta) * b.dir; b.phase += w * dt;
-    const col = new THREE.Color(bi ? new THREE.Color(k.col).offsetHSL(0.08, 0, 0.05) : k.col), r = R - b.off * 1.5;
-    for (let j = 0; j < BUNCH; j++) for (let t = 0; t < TRAIL; t++) {
-      const a = b.phase + j / BUNCH * Math.PI * 2 - b.dir * t * (0.004 + 0.012 * beta), idx = (j * TRAIL + t) * 3, f = (1 - t / TRAIL) ** 2;
-      P[idx] = Math.cos(a) * r; P[idx + 1] = RING_Y; P[idx + 2] = Math.sin(a) * r; Cc[idx] = col.r * f; Cc[idx + 1] = col.g * f; Cc[idx + 2] = col.b * f;
-      if (t === 0) { const s = (((Math.round(a / (Math.PI * 2) * N)) % N) + N) % N; glassCol[s * 3] += col.r * .8; glassCol[s * 3 + 1] += col.g * .8; glassCol[s * 3 + 2] += col.b * .8; }
-    }
-    pts.geometry.attributes.position.needsUpdate = pts.geometry.attributes.color.needsUpdate = true;
-  });
+  const dt = Math.max(0, Math.min(0.05, (now - last) / 1000)); last = now; // the first frame's time can be a hair early
+  // move the balls and pay for every ball that crosses the pad
+  lead += omega() * dt;
+  const cross = Math.floor(lead * G.balls / (2 * Math.PI)); let paid = 0;
+  while (credited < cross && paid < 30) { credited++; paid++; loopDone(); } credited = cross;
+  const n = G.balls, col = ballColor(), P = ballGeo.attributes.position.array, Cc = ballGeo.attributes.color.array, step = 0.004 + 0.01 * Math.min(1, G.speed / 12);
+  for (let i = 0; i < N * 3; i++) glassCol[i] *= 0.86;
+  for (let j = 0; j < MAX_BALLS; j++) for (let t = 0; t < TRAIL; t++) {
+    const idx = (j * TRAIL + t) * 3;
+    if (j >= n) { Cc[idx] = Cc[idx + 1] = Cc[idx + 2] = 0; continue; }
+    const a = PAD_A + lead - j / n * Math.PI * 2 - t * step, f = (1 - t / TRAIL) ** 2;
+    P[idx] = Math.cos(a) * R; P[idx + 1] = RING_Y; P[idx + 2] = Math.sin(a) * R; Cc[idx] = col.r * f; Cc[idx + 1] = col.g * f; Cc[idx + 2] = col.b * f;
+    if (t === 0) { const s = (((Math.round(a / (Math.PI * 2) * N)) % N) + N) % N; glassCol[s * 3] += col.r * .8; glassCol[s * 3 + 1] += col.g * .8; glassCol[s * 3 + 2] += col.b * .8; }
+  }
+  ballGeo.attributes.position.needsUpdate = ballGeo.attributes.color.needsUpdate = true;
   for (let i = 0; i < N; i++) { tmpC.setRGB(Math.min(1, baseGlass.r + glassCol[i * 3]), Math.min(1, baseGlass.g + glassCol[i * 3 + 1]), Math.min(1, baseGlass.b + glassCol[i * 3 + 2])); glass.setColorAt(i, tmpC); }
   glass.instanceColor.needsUpdate = true;
-  // LINAC shot: a glowing blob runs down the linac into the ring
-  if (linac) { linac.t += dt; const x = -17 + linac.t * 30; if (linac.t > 1.1) linac = null; else sparks(x, 1.8, R - 9, K().col, 2, 1, false); }
-  // effects
+  if (linac) { linac.t += dt; if (linac.t > 1.1) linac = null; else sparks(-17 + linac.t * 30, 1.8, R - 9, col, 2, 1, false); }
   for (let i = fx.length - 1; i >= 0; i--) { const p = fx[i]; p.life -= dt; if (p.life <= 0) { fx.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.g) p.vy -= 25 * dt; p.vx *= .97; p.vz *= .97; }
   for (let i = 0; i < FX; i++) { const p = fx[i], j = i * 3; if (p) { const f = p.life / p.max; fxPos[j] = p.x; fxPos[j + 1] = p.y; fxPos[j + 2] = p.z; fxCol[j] = p.c.r * f; fxCol[j + 1] = p.c.g * f; fxCol[j + 2] = p.c.b * f; } else { fxCol[j] = fxCol[j + 1] = fxCol[j + 2] = 0; } }
   fxGeo.attributes.position.needsUpdate = fxGeo.attributes.color.needsUpdate = true;
   // camera
-  const rideBeam = S.beams[0] || S.beams[1];
-  if (view.mode === 'ride' && rideBeam) {
-    const a = rideBeam.phase - rideBeam.dir * 0.1, r = R - rideBeam.off * 1.5, ahead = rideBeam.phase + rideBeam.dir * 0.05;
-    cam.position.set(Math.cos(a) * r, RING_Y + 0.4, Math.sin(a) * r); cam.lookAt(Math.cos(ahead) * r, RING_Y, Math.sin(ahead) * r); cam.fov = 75;
-    rideLight.color.set(K().col); rideLight.intensity = 1.6; rideLight.position.set(Math.cos(rideBeam.phase) * r, RING_Y, Math.sin(rideBeam.phase) * r);
+  if (view.mode === 'ride') {
+    const b = PAD_A + lead, a = b - 0.1, ahead = b + 0.05;
+    cam.position.set(Math.cos(a) * R, RING_Y + 0.4, Math.sin(a) * R); cam.lookAt(Math.cos(ahead) * R, RING_Y, Math.sin(ahead) * R); cam.fov = 75;
+    rideLight.color.copy(col); rideLight.intensity = 1.6; rideLight.position.set(Math.cos(b) * R, RING_Y, Math.sin(b) * R);
   } else {
     rideLight.intensity = 0; cam.fov = 55; const t = view.target, cp = Math.cos(view.pitch);
     cam.position.set(t.x + Math.sin(view.yaw) * cp * view.dist, t.y + Math.sin(view.pitch) * view.dist, t.z + Math.cos(view.yaw) * cp * view.dist); cam.lookAt(t);
   }
-  const w = innerWidth, h = innerHeight; if (cv.width !== Math.round(w * renderer.getPixelRatio()) || cv.height !== Math.round(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
+  const w = innerWidth, h = innerHeight, pr = renderer.getPixelRatio(); if (cv.width !== Math.round(w * pr) || cv.height !== Math.round(h * pr)) renderer.setSize(w, h, false);
   cam.aspect = w / h; cam.updateProjectionMatrix(); renderer.render(scene, cam);
-  // readouts (a few times a second)
-  if ((uiT -= dt) > 0) return; uiT = 0.12;
-  const g = maxE ? gammaOf(maxE) : 0;
-  $('hE').textContent = maxE ? fmtE(maxE) : 'no beam'; $('hV').textContent = maxE ? fmtSpeed(g) : '—';
-  S.beams.forEach((b, i) => { $(i ? 'rB' : 'rA').textContent = b ? fmtE(b.E) : 'off'; });
-  $('rG').textContent = maxE ? (g < 100 ? g.toFixed(2) : Math.round(g).toLocaleString()) : '—';
-  $('rL').textContent = maxE ? Math.round((1 - oneMinusBeta(g)) * C / CIRC).toLocaleString() : '—';
-  $('rC').textContent = S.beams[0] && S.beams[1] ? fmtE(S.beams[0].E + S.beams[1].E) : 'needs both beams'; $('rN').textContent = S.events.toLocaleString();
-  const need = maxE ? bNeeded(maxE) : 0; $('bNeed').textContent = maxE ? need.toFixed(3) + ' T' + (need > 9 ? ' (over max!)' : '') : '—';
-  $('bV').textContent = S.B.toFixed(2) + ' T'; if (S.auto || document.activeElement !== $('bf')) $('bf').value = Math.round(S.B * 100);
-  const off = rideBeam ? rideBeam.off : 0; $('pos').style.left = `calc(${50 + Math.max(-1, Math.min(1, off)) * 44}% - 8px)`; $('pos').style.background = Math.abs(off) > .6 ? 'var(--bad)' : 'var(--beam)';
+  if ((saveT -= dt) < 0) { saveT = 5; save(); }
+  if ((uiT -= dt) > 0) return; uiT = 0.15;
+  $('hM').textContent = money(G.money); $('hI').textContent = money(income()) + ' / sec'; $('hV').textContent = speedText();
+  $('rB').textContent = G.balls; $('rP').textContent = money(pay()); $('rL').textContent = G.loops.toLocaleString(); $('rT').textContent = money(G.total);
+  for (const b of document.querySelectorAll('[data-buy]')) { const id = b.dataset.buy, c = id === 'det' ? DET_COST : cost[id](); if (!b.classList.contains('maxed')) b.disabled = G.money < c; }
 }
+addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') save(); });
 requestAnimationFrame(frame);
-toast('Inject a beam, turn on the RF cavities, and go!');
+if (!G.loops) toast('Every loop past the green banner pays $100. Buy upgrades in the shop!');
 }
 </script>
 </body>
