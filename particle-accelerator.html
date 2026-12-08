@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Particle Accelerator</title>
+<meta name="claude:search" content="A 3D particle accelerator simulator game. Inject proton, electron or lead beams into a big blocky ring, speed them up toward the speed of light, keep the magnets matched so the beam stays in the tube, and smash two beams together in the detector to discover particles like the Higgs boson. Looks like a chunky toy world with grass, trees, a river and an orange injector pad.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&display=swap">
+<style>
+/* VOICE: playful toy-world science, chunky and bright, readouts honest.
+   IDEA: a blocky theme-park collider: one giant segmented ring you run from a control desk.
+   PICTURE: the 3D ring itself, filling the screen; beams light the glass slit as they pass.
+   COLOUR and TYPE: grass green, brick maroon ring, safety orange pad, cyan beam; Fredoka.
+   LAYOUT: full-screen 3D scene, control desk docked right (bottom sheet on phones). */
+:root{color-scheme:light;--desk:#1d2230;--desk2:#283044;--ink:#f3f5fb;--dim:#a9b2c8;--accent:#ffb02e;--beam:#5fe3ff;--bad:#ff6b6b;--good:#7ee081}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden;background:#9fd3f0;font:15px/1.4 Fredoka,system-ui,sans-serif;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#scene{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.hud{position:fixed;left:max(12px,env(safe-area-inset-left,0px));top:12px;display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.hud h1{margin:0;font-size:26px;line-height:1;font-weight:700;color:#fff;text-shadow:0 3px 0 #2c4a1c,0 0 10px rgba(0,0,0,.25)}
+.hud .big{background:rgba(29,34,48,.82);border-radius:12px;padding:8px 12px;font-size:15px;color:var(--dim)}
+.hud .big b{display:block;font-size:24px;color:#fff;font-variant-numeric:tabular-nums}
+.toast{position:fixed;left:50%;top:18%;transform:translate(-50%,-50%) scale(.96);background:var(--desk);border:3px solid var(--accent);border-radius:14px;padding:10px 18px;font-size:22px;font-weight:600;text-align:center;opacity:0;transition:opacity .3s,transform .3s;pointer-events:none;max-width:90vw}
+.toast.on{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.toast.bad{border-color:var(--bad)}.toast.win{border-color:var(--good)}
+</style>
+<canvas id="scene"></canvas>
+<div class="hud"><h1>Particle Accelerator</h1>
+  <div class="big">Beam energy<b id="hE">—</b></div>
+  <div class="big">Speed<b id="hV">—</b></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<style>
+.desk{position:fixed;top:0;right:0;bottom:0;width:320px;background:var(--desk);overflow-y:auto;padding:14px 14px 24px;display:flex;flex-direction:column;gap:12px;box-shadow:-6px 0 0 rgba(0,0,0,.18)}
+.desk h2{margin:0 0 6px;font-size:16px;color:var(--accent);font-weight:600}
+.box{background:var(--desk2);border-radius:12px;padding:10px 12px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.row+.row{margin-top:8px}
+button,select{font:inherit;font-size:15px;color:var(--ink);background:#3a4560;border:0;border-radius:10px;padding:10px 12px;min-height:44px;cursor:pointer;box-shadow:0 3px 0 #141824}
+button:active{transform:translateY(2px);box-shadow:0 1px 0 #141824}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button.go{background:var(--accent);color:#2b1a00;font-weight:600}
+button.stop{background:#a8433c}
+button[aria-pressed=true]{background:var(--beam);color:#06222b}
+select{flex:1}
+label{display:flex;flex-direction:column;gap:4px;width:100%;color:var(--dim);font-size:14px}
+input[type=range]{width:100%;accent-color:var(--accent);height:28px}
+.read{display:grid;grid-template-columns:auto 1fr;gap:3px 10px;font-size:14px;color:var(--dim)}
+.read b{color:#fff;text-align:right;font-weight:500;font-variant-numeric:tabular-nums;white-space:nowrap}
+.meter{position:relative;height:22px;border-radius:11px;background:linear-gradient(90deg,#a8433c 0 12%,#3a4560 12% 88%,#a8433c 88%);margin-top:6px}
+.meter i{position:absolute;top:3px;width:16px;height:16px;border-radius:50%;background:var(--beam);left:calc(50% - 8px);box-shadow:0 0 8px var(--beam)}
+.meter span{position:absolute;top:24px;font-size:12px;color:var(--dim)}
+.disc{list-style:none;margin:0;padding:0;display:grid;gap:4px;font-size:14px}
+.disc li{display:flex;justify-content:space-between;gap:8px;color:#6e7891}
+.disc li.got{color:#fff}.disc li.got span:first-child::before{content:"★ ";color:var(--accent)}
+#evd{width:100%;aspect-ratio:1;display:block;border-radius:10px;background:#0b0e16}
+.tog{display:none}
+@media (max-width:700px){
+  .desk{top:auto;width:100%;height:46vh;border-radius:16px 16px 0 0;transition:transform .25s}
+  .desk.min{transform:translateY(calc(100% - 56px))}
+  .tog{display:block;position:sticky;top:-14px;z-index:2;margin:-14px -14px 0;border-radius:16px 16px 0 0;background:var(--desk);box-shadow:none;width:calc(100% + 28px)}
+  .hud .big{font-size:13px;padding:6px 10px}.hud .big b{font-size:19px}.hud h1{font-size:20px}
+}
+</style>
+<aside class="desk" id="desk">
+  <button class="tog" id="tog" type="button">Control desk ▾</button>
+  <div class="box"><h2>Beams</h2>
+    <div class="row"><select id="kind" aria-label="Particle type">
+      <option value="p">Protons</option><option value="e">Electrons + positrons</option><option value="pb">Lead ions</option></select></div>
+    <div class="row"><button class="go" id="injA" type="button">Inject beam A ↻</button><button class="go" id="injB" type="button">Inject beam B ↺</button></div>
+    <div class="row"><button class="stop" id="dump" type="button">Dump both beams</button></div>
+  </div>
+  <div class="box"><h2>Accelerate</h2>
+    <label>RF cavity power: <span id="rfV">60%</span><input id="rf" type="range" min="0" max="100" value="60"></label>
+    <div class="row"><button id="rfOn" type="button" aria-pressed="false">RF cavities: OFF</button></div>
+  </div>
+  <div class="box"><h2>Bending magnets</h2>
+    <div class="row"><button id="auto" type="button" aria-pressed="true">Auto magnets: ON</button></div>
+    <label>Magnet field: <span id="bV">0.00 T</span><input id="bf" type="range" min="0" max="900" value="0"></label>
+    <div class="read"><span>Field needed</span><b id="bNeed">—</b></div>
+    <div class="meter" aria-label="Beam position in the tube"><i id="pos"></i><span style="left:0">wall</span><span style="left:50%;transform:translateX(-50%)">center</span><span style="right:0">wall</span></div>
+  </div>
+  <div class="box" style="margin-top:6px"><h2>Readouts</h2>
+    <div class="read">
+      <span>Beam A</span><b id="rA">off</b><span>Beam B</span><b id="rB">off</b>
+      <span>Lorentz factor γ</span><b id="rG">—</b><span>Laps per second</span><b id="rL">—</b>
+      <span>Collision energy</span><b id="rC">—</b><span>Collisions</span><b id="rN">0</b>
+    </div>
+  </div>
+  <div class="box"><h2>Detector</h2><canvas id="evd" width="300" height="300"></canvas></div>
+  <div class="box"><h2>Discoveries</h2><ul class="disc" id="disc"></ul></div>
+  <div class="box"><h2>Camera</h2>
+    <div class="row"><button id="camO" type="button" aria-pressed="true">Orbit</button><button id="camR" type="button" aria-pressed="false">Ride the beam</button><button id="camD" type="button" aria-pressed="false">Detector</button></div>
+    <p style="margin:8px 0 0;color:var(--dim);font-size:13px">Drag to turn the view, scroll or pinch to zoom.</p>
+  </div>
+</aside>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+// ================= physics =================
+// Real-ish numbers: a 27 km ring with a 2.8 km bending radius, like the biggest real collider.
+const RHO = 2804, CIRC = 26659, C = 299792458;
+const KINDS = {
+  p:  { name: 'Protons', anti: 'Protons', m: 0.938272, q: 1, A: 1, inj: 450, col: 0x5fe3ff },
+  e:  { name: 'Electrons', anti: 'Positrons', m: 0.000511, q: 1, A: 1, inj: 20, col: 0x8dff7a },
+  pb: { name: 'Lead ions', anti: 'Lead ions', m: 193.687, q: 82, A: 208, inj: 36900, col: 0xffa64d },
+};
+const FOUND = [ // discoveries: name, energy needed (GeV, in the actual quark/electron collision), how rare
+  ['Pion', 0.14, .3], ['Kaon', 0.49, .2], ['J/psi meson', 3.1, .1], ['Upsilon meson', 9.46, .07],
+  ['W boson', 80.4, .035], ['Z boson', 91.2, .04], ['Higgs boson', 125, .012], ['Top quark pair', 346, .01], ['Quark-gluon plasma', 0, .03],
+];
+const S = { kind: 'p', beams: [null, null], rf: false, rfPow: .6, auto: true, B: 0, events: 0, found: new Set(), tCol: 0 };
+try { const s = JSON.parse(localStorage.getItem('otm-accel') || '{}'); if (Array.isArray(s.found)) S.found = new Set(s.found); if (KINDS[s.kind]) S.kind = s.kind; } catch (e) {}
+const saveFound = () => { try { localStorage.setItem('otm-accel', JSON.stringify({ found: [...S.found], kind: S.kind })); } catch (e) {} };
+const K = () => KINDS[S.kind];
+const gammaOf = (E) => 1 + E / K().m;                                   // E = kinetic energy of the whole particle (GeV)
+const oneMinusBeta = (g) => g > 1e4 ? 1 / (2 * g * g) : 1 - Math.sqrt(1 - 1 / (g * g));
+const momentum = (E) => Math.sqrt((E + K().m) ** 2 - K().m ** 2);       // GeV/c
+const bNeeded = (E) => momentum(E) / (0.2998 * K().q * RHO);            // tesla
+const fmtE = (g) => g < 1 ? (g * 1000).toFixed(g < .1 ? 1 : 0) + ' MeV' : g < 1000 ? g.toFixed(g < 10 ? 2 : 1) + ' GeV' : (g / 1000).toFixed(g < 1e4 ? 2 : 1) + ' TeV';
+function fmtSpeed(g) { const omb = oneMinusBeta(g); if (omb > .01) return ((1 - omb) * 100).toFixed(2) + '% of light';
+  const nines = Math.max(2, Math.min(12, Math.floor(-Math.log10(omb)) + 1)); return ((1 - omb) * 100).toFixed(nines) + '% of light'; }
+
+function inject(i) {
+  const k = K(); S.beams[i] = { E: k.inj, off: 0, phase: i ? Math.PI : 0, dir: i ? -1 : 1 };
+  if (S.auto) S.B = Math.max(S.B, bNeeded(k.inj));
+  linacShot(i); toast((i ? 'Beam B (' + k.anti + ')' : 'Beam A (' + k.name + ')') + ' injected at ' + fmtE(k.inj));
+}
+function lose(i, why) {
+  const b = S.beams[i]; if (!b) return; const a = b.phase; S.beams[i] = null;
+  sparks(Math.cos(a) * (R + 1.5 * Math.sign(b.off)), RING_Y, Math.sin(a) * (R + 1.5 * Math.sign(b.off)), 0xff7a3c, 160);
+  toast('BEAM ' + (i ? 'B' : 'A') + ' LOST: ' + why, 'bad');
+}
+function stepPhysics(dt) {
+  const k = K(); let maxE = 0;
+  S.beams.forEach((b, i) => {
+    if (!b) return;
+    // RF cavities push the energy up; electrons radiate energy away in the bends (synchrotron light), so they top out
+    let rate = S.rf ? 0.33 * S.rfPow : 0;
+    if (S.kind === 'e') rate -= 0.33 * (b.E / 104) ** 3;
+    b.E = Math.max(k.inj * 0.5, b.E * Math.exp(rate * dt));
+    const need = bNeeded(b.E);
+    if (S.auto) S.B += (Math.min(9, need) - S.B) * Math.min(1, dt * 6);
+    // too little field: the beam drifts outward; too much: inward. Hit the wall and it's gone.
+    b.off = (need - S.B) / Math.max(need, 1e-6) * 8;
+    if (S.auto && need > 9) b.off = (need - 9) / need * 8;
+    if (Math.abs(b.off) > 1) lose(i, b.off > 0 ? 'magnets too weak, it hit the outer wall' : 'magnets too strong, it hit the inner wall');
+    maxE = Math.max(maxE, b.E);
+  });
+  // collisions in the detector when both beams are circulating
+  const [A, Bm] = S.beams;
+  if (A && Bm) {
+    S.tCol -= dt;
+    if (S.tCol <= 0) { S.tCol = 0.35 + Math.random() * 0.25; collide(A.E + Bm.E); }
+  }
+  return maxE;
+}
+function collide(Ecm) {
+  S.events++;
+  // protons and ions are bags of quarks: only part of their energy goes into one collision
+  const eff = S.kind === 'e' ? Ecm : S.kind === 'p' ? Ecm * 0.12 : Ecm / 208 * 0.12;
+  drawEvent(Ecm, eff); burst();
+  for (const [n, need, odds] of FOUND) {
+    if (S.found.has(n)) continue;
+    const ok = n === 'Quark-gluon plasma' ? S.kind === 'pb' && Ecm / 208 > 100 : eff >= need;
+    if (ok && Math.random() < odds) { S.found.add(n); saveFound(); renderDisc(); toast('Discovery: ' + n + '!', 'win'); break; }
+  }
+}
+
+// ================= 3D world =================
+const cv = document.getElementById('scene');
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x9fd3f0); scene.fog = new THREE.Fog(0x9fd3f0, 220, 520);
+const cam = new THREE.PerspectiveCamera(55, 1, 0.1, 1200);
+scene.add(new THREE.HemisphereLight(0xdff2ff, 0x4f7a32, 0.75));
+const rideLight = new THREE.PointLight(0xffffff, 0, 40, 1.5); scene.add(rideLight);
+const sun = new THREE.DirectionalLight(0xfff3dc, 0.95); sun.position.set(-80, 140, 60); sun.castShadow = true;
+sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -110, right: 110, top: 110, bottom: -110, far: 400 }); scene.add(sun);
+
+const tex = (w, h, draw, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.magFilter = THREE.NearestFilter; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); } return t; };
+const rnd = (a, b) => a + Math.random() * (b - a);
+// brick wall panel with a dark grate in the middle (each ring segment gets one)
+const wallTex = tex(64, 64, (g, w, h) => {
+  g.fillStyle = '#7a3a36'; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 8) for (let x = (y / 8) % 2 * 6; x < w; x += 12) { g.fillStyle = Math.random() < .5 ? '#86433e' : '#6d322f'; g.fillRect(x, y, 11, 7); }
+  g.fillStyle = '#2e2426'; g.fillRect(14, 14, 36, 36); g.fillStyle = '#4b3a3b'; for (let i = 0; i < 6; i++) { g.fillRect(16 + i * 6, 16, 3, 32); g.fillRect(16, 16 + i * 6, 32, 3); }
+  g.fillStyle = '#5a2a27'; g.fillRect(0, 0, w, 2); g.fillRect(0, h - 2, w, 2);
+});
+const grassTex = tex(64, 64, (g, w, h) => { g.fillStyle = '#5daa3a'; g.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { g.fillStyle = Math.random() < .5 ? '#66b542' : '#529a33'; g.fillRect(rnd(0, w) | 0, rnd(0, h) | 0, 2, 2); } }, 60);
+const padTex = tex(64, 64, (g, w, h) => { g.fillStyle = '#e8701a'; g.fillRect(0, 0, w, h); g.fillStyle = '#f58d2a'; for (let i = -64; i < 64; i += 16) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 8, 0); g.lineTo(i + 72, 64); g.lineTo(i + 64, 64); g.fill(); } }, 4);
+
+// ground, river
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), new THREE.MeshLambertMaterial({ map: grassTex })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+const riverX = (z) => 78 + 16 * Math.sin(z / 45);
+{ const pts = [], idx = []; let n = 0; for (let z = -450; z <= 450; z += 6, n++) { const x = riverX(z); pts.push(x - 11, 0.06, z, x + 11, 0.06, z); if (n) idx.push((n - 1) * 2, n * 2, (n - 1) * 2 + 1, (n - 1) * 2 + 1, n * 2, n * 2 + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3)); g.setIndex(idx); g.computeVertexNormals();
+  const river = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0x3f8fe0 })); river.receiveShadow = true; scene.add(river); }
+
+// the ring: N segments of chunky square tube with a glass slit on top
+const R = 60, N = 84, W = 5, H = 5, T = 0.7, SLIT = 1.4, RING_Y = 0.4 + H / 2, segL = 2 * Math.PI * R / N * 1.01;
+const wallMat = new THREE.MeshLambertMaterial({ map: wallTex }), topMat = new THREE.MeshLambertMaterial({ color: 0x5b2a28 }), bandMat = new THREE.MeshLambertMaterial({ color: 0x3e2524 });
+const parts = [
+  [new THREE.BoxGeometry(segL, T, W), topMat, 0.4 + T / 2, 0],
+  [new THREE.BoxGeometry(segL, H, T), wallMat, 0.4 + H / 2, W / 2 - T / 2],
+  [new THREE.BoxGeometry(segL, H, T), wallMat, 0.4 + H / 2, -(W / 2 - T / 2)],
+  [new THREE.BoxGeometry(segL, T, (W - SLIT) / 2), topMat, 0.4 + H - T / 2, SLIT / 2 + (W - SLIT) / 4],
+  [new THREE.BoxGeometry(segL, T, (W - SLIT) / 2), topMat, 0.4 + H - T / 2, -(SLIT / 2 + (W - SLIT) / 4)],
+  [new THREE.BoxGeometry(0.5, H + 0.3, 0.3), bandMat, 0.4 + H / 2, W / 2 + 0.05, true],   // bands around the outside only,
+  [new THREE.BoxGeometry(0.5, H + 0.3, 0.3), bandMat, 0.4 + H / 2, -(W / 2 + 0.05), true], // so the inside of the tube stays open
+  [new THREE.BoxGeometry(0.5, 0.3, (W - SLIT) / 2 + 0.3), bandMat, 0.4 + H + 0.1, SLIT / 2 + (W - SLIT) / 4 + 0.15, true],
+  [new THREE.BoxGeometry(0.5, 0.3, (W - SLIT) / 2 + 0.3), bandMat, 0.4 + H + 0.1, -(SLIT / 2 + (W - SLIT) / 4 + 0.15), true],
+];
+const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1), YAX = new THREE.Vector3(0, 1, 0);
+function place(mesh, i, a, y, inward, along) { // inward: offset toward the ring center; along: offset along the ring
+  const th = -(a + Math.PI / 2); Q.setFromAxisAngle(YAX, th);
+  const r = R - inward, tx = -Math.sin(a), tz = Math.cos(a);
+  V.set(Math.cos(a) * r + tx * (along || 0), y, Math.sin(a) * r + tz * (along || 0)); M.compose(V, Q, ONE); mesh.setMatrixAt(i, M);
+}
+for (const [geo, mat, y, z, joint] of parts) {
+  const m = new THREE.InstancedMesh(geo, mat, N); m.castShadow = m.receiveShadow = true;
+  for (let i = 0; i < N; i++) place(m, i, i / N * Math.PI * 2, y, z, joint ? segL / 2 : 0);
+  scene.add(m);
+}
+// foundation
+{ const f = new THREE.Mesh(new THREE.RingGeometry(R - W / 2 - 1, R + W / 2 + 1, 120), new THREE.MeshLambertMaterial({ color: 0x8c8a86 })); f.rotation.x = -Math.PI / 2; f.position.y = 0.12; f.receiveShadow = true; scene.add(f); }
+// glass slit: lights up where the bunches are
+const glass = new THREE.InstancedMesh(new THREE.BoxGeometry(segL, 0.2, SLIT), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.85 }), N);
+const glassCol = new Float32Array(N * 3), baseGlass = new THREE.Color(0x2b3d4a), tmpC = new THREE.Color();
+for (let i = 0; i < N; i++) { place(glass, i, i / N * Math.PI * 2, 0.4 + H - T / 2, 0); glass.setColorAt(i, baseGlass); }
+scene.add(glass);
+
+// blocky trees
+{ const spots = []; for (let tries = 0; spots.length < 150 && tries < 3000; tries++) {
+    const x = rnd(-230, 230), z = rnd(-230, 230), d = Math.hypot(x, z);
+    if (Math.abs(d - R) < 9 || Math.abs(x - riverX(z)) < 16 || (Math.abs(x) < 26 && z > R - 40 && z < R + 34) || (Math.abs(x) < 20 && Math.abs(z + R) < 22)) continue;
+    if (d < R - 9 && Math.random() < .6) continue; spots.push([x, z, rnd(.8, 1.5)]); }
+  const trunk = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 5, 1.4), new THREE.MeshLambertMaterial({ color: 0x6b4a2b }), spots.length);
+  const leafA = new THREE.InstancedMesh(new THREE.BoxGeometry(6, 5, 6), new THREE.MeshLambertMaterial({ color: 0x2f8a34 }), spots.length);
+  const leafB = new THREE.InstancedMesh(new THREE.BoxGeometry(4, 4, 4), new THREE.MeshLambertMaterial({ color: 0x3fa443 }), spots.length);
+  spots.forEach(([x, z, s], i) => { const S3 = new THREE.Vector3(s, s, s); Q.setFromAxisAngle(YAX, rnd(0, 1.5));
+    M.compose(V.set(x, 2.5 * s, z), Q, S3); trunk.setMatrixAt(i, M); M.compose(V.set(x, 7 * s, z), Q, S3); leafA.setMatrixAt(i, M); M.compose(V.set(x, 10.5 * s, z), Q, S3); leafB.setMatrixAt(i, M); });
+  for (const m of [trunk, leafA, leafB]) { m.castShadow = true; scene.add(m); } }
+
+// orange injector pad with the linear accelerator (LINAC) that feeds the ring
+const box = (w, h, d, color, x, y, z, mat) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat || new THREE.MeshLambertMaterial({ color })); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; scene.add(m); return m; };
+box(44, 0.5, 24, 0, 0, 0.25, R - 20, new THREE.MeshLambertMaterial({ map: padTex }));
+box(30, 2.4, 2.4, 0x9aa3ad, -2, 1.6, R - 9);                                       // the LINAC tube
+for (let i = 0; i < 6; i++) box(1, 3.2, 3.2, 0x5d6673, -15 + i * 5.2, 1.6, R - 9);  // RF rings on it
+box(10, 6, 8, 0xe9e4da, 14, 3, R - 25); box(10.6, 1, 8.6, 0x9b4b3a, 14, 6.4, R - 25); // control room
+box(4, 3, 0.2, 0x7fc8ff, 14, 3.4, R - 20.9);
+// the detector, straddling the ring on the far side
+{ const g = new THREE.Group(); g.position.set(0, RING_Y, -R);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(8, 8, 16, 8), new THREE.MeshLambertMaterial({ color: 0x8e99a6 })); body.rotation.z = Math.PI / 2; g.add(body);
+  for (const s of [-1, 1]) { const cap = new THREE.Mesh(new THREE.CylinderGeometry(9, 9, 1.2, 8), new THREE.MeshLambertMaterial({ color: 0xf2c230 })); cap.rotation.z = Math.PI / 2; cap.position.x = s * 8.4; g.add(cap); }
+  for (let i = 0; i < 8; i++) { const fin = new THREE.Mesh(new THREE.BoxGeometry(14, 1, 1), new THREE.MeshLambertMaterial({ color: 0x5d6673 })); const a = i / 8 * Math.PI * 2 + Math.PI / 8; fin.position.set(0, Math.sin(a) * 8.1, Math.cos(a) * 8.1); g.add(fin); }
+  g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); scene.add(g); }
+
+// ================= beams =================
+const glowTex = tex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(.25, 'rgba(255,255,255,.7)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
+glowTex.magFilter = THREE.LinearFilter;
+const BUNCH = 12, TRAIL = 16, NP = BUNCH * TRAIL;
+const beamPts = [0, 1].map(() => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NP * 3), 3)); g.setAttribute('color', new THREE.BufferAttribute(new Float32Array(NP * 3), 3));
+  const p = new THREE.Points(g, new THREE.PointsMaterial({ size: 1.6, map: glowTex, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending })); p.frustumCulled = false; scene.add(p); return p; });
+// sparks and collision bursts share one particle system
+const FX = 900, fxPos = new Float32Array(FX * 3), fxCol = new Float32Array(FX * 3), fx = [];
+const fxGeo = new THREE.BufferGeometry(); fxGeo.setAttribute('position', new THREE.BufferAttribute(fxPos, 3)); fxGeo.setAttribute('color', new THREE.BufferAttribute(fxCol, 3));
+const fxPoints = new THREE.Points(fxGeo, new THREE.PointsMaterial({ size: 1.2, map: glowTex, vertexColors: true, transparent: true, depthWrite: false, depthTest: false, blending: THREE.AdditiveBlending })); fxPoints.frustumCulled = false; scene.add(fxPoints);
+function sparks(x, y, z, color, n, speed, grav) { const c = new THREE.Color(color); for (let i = 0; i < n; i++) { if (fx.length >= FX) fx.shift(); const a = rnd(0, 6.28), b = rnd(-1, 1), s = rnd(.3, 1) * (speed || 14);
+  fx.push({ x, y, z, vx: Math.cos(a) * Math.sqrt(1 - b * b) * s, vy: b * s + (grav ? 6 : 0), vz: Math.sin(a) * Math.sqrt(1 - b * b) * s, life: rnd(.6, 1.3), max: 1.3, c: c.clone().offsetHSL(rnd(-.05, .05), 0, 0), g: grav !== false }); } }
+const burst = () => { const cols = [0xffe066, 0x5fe3ff, 0xff6bd6, 0x8dff7a]; for (let k = 0; k < 4; k++) sparks(0, RING_Y, -R, cols[k], 22, 22, false); };
+let linac = null; const linacShot = (i) => { linac = { t: 0, i }; };
+
+// ================= camera =================
+const view = { mode: 'orbit', yaw: -0.5, pitch: 0.55, dist: 150, target: new THREE.Vector3(0, 0, 0) };
+let drag = null; const pts = new Map();
+cv.addEventListener('pointerdown', (e) => { cv.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]); drag = { x: e.clientX, y: e.clientY }; });
+cv.addEventListener('pointermove', (e) => { if (!pts.has(e.pointerId)) return; const prev = pts.get(e.pointerId);
+  if (pts.size === 2) { const [o] = [...pts.entries()].filter(([id]) => id !== e.pointerId); const d0 = Math.hypot(prev[0] - o[1][0], prev[1] - o[1][1]), d1 = Math.hypot(e.clientX - o[1][0], e.clientY - o[1][1]); view.dist = Math.min(320, Math.max(20, view.dist * d0 / Math.max(1, d1))); }
+  else { view.yaw -= (e.clientX - prev[0]) * 0.006; view.pitch = Math.min(1.45, Math.max(0.08, view.pitch + (e.clientY - prev[1]) * 0.005)); }
+  pts.set(e.pointerId, [e.clientX, e.clientY]); });
+const up = (e) => { pts.delete(e.pointerId); }; cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+cv.addEventListener('wheel', (e) => { e.preventDefault(); view.dist = Math.min(320, Math.max(20, view.dist * (1 + Math.sign(e.deltaY) * 0.1))); }, { passive: false });
+function setCam(mode) { view.mode = mode; for (const [id, m] of [['camO', 'orbit'], ['camR', 'ride'], ['camD', 'det']]) $(id).setAttribute('aria-pressed', String(mode === m));
+  if (mode === 'det') { view.target.set(0, 4, -R); view.dist = 45; view.pitch = 0.35; view.yaw = -0.3; } if (mode === 'orbit') { view.target.set(0, 0, 0); view.dist = 150; view.pitch = .55; }
+  if (mode === 'ride' && !S.beams[0] && !S.beams[1]) toast('Inject a beam to ride it'); }
+
+// ================= UI =================
+const $ = (id) => document.getElementById(id);
+let toastT; function toast(msg, kind) { const t = $('toast'); t.textContent = msg; t.className = 'toast on ' + (kind || ''); clearTimeout(toastT); toastT = setTimeout(() => { t.className = 'toast ' + (kind || ''); }, 2600); }
+function renderDisc() { $('disc').innerHTML = FOUND.map(([n, need]) => { const got = S.found.has(n); const what = n === 'Quark-gluon plasma' ? 'lead ions, 100+ TeV' : fmtE(need) + (n === 'Top quark pair' ? ' pair' : '');
+  return `<li class="${got ? 'got' : ''}"><span>${got ? n : '???'}</span><span>${what}</span></li>`; }).join('') + `<li style="color:var(--dim);margin-top:4px">${S.found.size} of ${FOUND.length} discovered</li>`; }
+$('kind').value = S.kind;
+$('kind').onchange = () => { S.beams = [null, null]; S.kind = $('kind').value; S.B = 0; saveFound(); toast('Switched to ' + K().name + '. Beams dumped.'); };
+$('injA').onclick = () => inject(0); $('injB').onclick = () => inject(1);
+$('dump').onclick = () => { if (S.beams[0] || S.beams[1]) toast('Beams dumped safely'); S.beams = [null, null]; S.rf = false; syncRf(); };
+const syncRf = () => { $('rfOn').setAttribute('aria-pressed', String(S.rf)); $('rfOn').textContent = 'RF cavities: ' + (S.rf ? 'ON' : 'OFF'); };
+$('rfOn').onclick = () => { S.rf = !S.rf; syncRf(); }; $('rf').oninput = () => { S.rfPow = $('rf').value / 100; $('rfV').textContent = $('rf').value + '%'; };
+$('auto').onclick = () => { S.auto = !S.auto; $('auto').setAttribute('aria-pressed', String(S.auto)); $('auto').textContent = 'Auto magnets: ' + (S.auto ? 'ON' : 'OFF'); if (!S.auto) toast('Manual magnets: raise the field as the beam speeds up'); };
+$('bf').oninput = () => { if (S.auto) $('auto').click(); S.B = $('bf').value / 100; };
+$('camO').onclick = () => setCam('orbit'); $('camR').onclick = () => setCam('ride'); $('camD').onclick = () => setCam('det');
+$('tog').onclick = () => $('desk').classList.toggle('min');
+
+// event display: the detector seen end-on, with the tracks of the last collision
+const ev = $('evd'), eg = ev.getContext('2d');
+function drawEvent(Ecm, eff) {
+  const w = ev.width, c = w / 2; eg.fillStyle = '#0b0e16'; eg.fillRect(0, 0, w, w);
+  for (const [r, col] of [[40, '#22314a'], [80, '#2a3d22'], [120, '#3a2a22'], [145, '#30303a']]) { eg.strokeStyle = col; eg.lineWidth = r === 145 ? 6 : 14; eg.beginPath(); eg.arc(c, c, r, 0, 7); eg.stroke(); }
+  const n = Math.min(70, 6 + Math.round(Math.log10(eff + 1) * 14)), cols = ['#ffe066', '#5fe3ff', '#ff6bd6', '#8dff7a', '#ffffff'];
+  for (let i = 0; i < n; i++) { const a = rnd(0, 6.28), len = rnd(30, 140), curve = rnd(-1, 1) * 80 / (1 + eff / 50); eg.strokeStyle = cols[i % 5]; eg.lineWidth = 1.5; eg.beginPath(); eg.moveTo(c, c);
+    eg.quadraticCurveTo(c + Math.cos(a) * len / 2 - Math.sin(a) * curve, c + Math.sin(a) * len / 2 + Math.cos(a) * curve, c + Math.cos(a) * len, c + Math.sin(a) * len); eg.stroke(); }
+  eg.fillStyle = '#fff'; eg.font = '600 15px Fredoka, sans-serif'; eg.fillText('Event #' + S.events + ' · ' + fmtE(Ecm), 10, 22);
+}
+drawEvent(0, 0); eg.fillStyle = '#0b0e16'; eg.fillRect(0, 0, 300, 30); eg.fillStyle = '#a9b2c8'; eg.font = '15px Fredoka, sans-serif'; eg.fillText('Collide two beams to see events', 10, 22);
+renderDisc(); syncRf();
+
+// ================= loop =================
+let last = performance.now(), uiT = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const maxE = stepPhysics(dt), k = K();
+  // move bunches: visible speed grows with real speed so you can see it speed up
+  for (let i = 0; i < N; i++) { glassCol[i * 3] *= 0.86; glassCol[i * 3 + 1] *= 0.86; glassCol[i * 3 + 2] *= 0.86; }
+  S.beams.forEach((b, bi) => {
+    const pts = beamPts[bi], P = pts.geometry.attributes.position.array, Cc = pts.geometry.attributes.color.array;
+    if (!b) { Cc.fill(0); pts.geometry.attributes.color.needsUpdate = true; return; }
+    const beta = 1 - oneMinusBeta(gammaOf(b.E)), w = (0.25 + 1.55 * beta) * b.dir; b.phase += w * dt;
+    const col = new THREE.Color(bi ? new THREE.Color(k.col).offsetHSL(0.08, 0, 0.05) : k.col), r = R - b.off * 1.5;
+    for (let j = 0; j < BUNCH; j++) for (let t = 0; t < TRAIL; t++) {
+      const a = b.phase + j / BUNCH * Math.PI * 2 - b.dir * t * (0.004 + 0.012 * beta), idx = (j * TRAIL + t) * 3, f = (1 - t / TRAIL) ** 2;
+      P[idx] = Math.cos(a) * r; P[idx + 1] = RING_Y; P[idx + 2] = Math.sin(a) * r; Cc[idx] = col.r * f; Cc[idx + 1] = col.g * f; Cc[idx + 2] = col.b * f;
+      if (t === 0) { const s = (((Math.round(a / (Math.PI * 2) * N)) % N) + N) % N; glassCol[s * 3] += col.r * .8; glassCol[s * 3 + 1] += col.g * .8; glassCol[s * 3 + 2] += col.b * .8; }
+    }
+    pts.geometry.attributes.position.needsUpdate = pts.geometry.attributes.color.needsUpdate = true;
+  });
+  for (let i = 0; i < N; i++) { tmpC.setRGB(Math.min(1, baseGlass.r + glassCol[i * 3]), Math.min(1, baseGlass.g + glassCol[i * 3 + 1]), Math.min(1, baseGlass.b + glassCol[i * 3 + 2])); glass.setColorAt(i, tmpC); }
+  glass.instanceColor.needsUpdate = true;
+  // LINAC shot: a glowing blob runs down the linac into the ring
+  if (linac) { linac.t += dt; const x = -17 + linac.t * 30; if (linac.t > 1.1) linac = null; else sparks(x, 1.8, R - 9, K().col, 2, 1, false); }
+  // effects
+  for (let i = fx.length - 1; i >= 0; i--) { const p = fx[i]; p.life -= dt; if (p.life <= 0) { fx.splice(i, 1); continue; } p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; if (p.g) p.vy -= 25 * dt; p.vx *= .97; p.vz *= .97; }
+  for (let i = 0; i < FX; i++) { const p = fx[i], j = i * 3; if (p) { const f = p.life / p.max; fxPos[j] = p.x; fxPos[j + 1] = p.y; fxPos[j + 2] = p.z; fxCol[j] = p.c.r * f; fxCol[j + 1] = p.c.g * f; fxCol[j + 2] = p.c.b * f; } else { fxCol[j] = fxCol[j + 1] = fxCol[j + 2] = 0; } }
+  fxGeo.attributes.position.needsUpdate = fxGeo.attributes.color.needsUpdate = true;
+  // camera
+  const rideBeam = S.beams[0] || S.beams[1];
+  if (view.mode === 'ride' && rideBeam) {
+    const a = rideBeam.phase - rideBeam.dir * 0.1, r = R - rideBeam.off * 1.5, ahead = rideBeam.phase + rideBeam.dir * 0.05;
+    cam.position.set(Math.cos(a) * r, RING_Y + 0.4, Math.sin(a) * r); cam.lookAt(Math.cos(ahead) * r, RING_Y, Math.sin(ahead) * r); cam.fov = 75;
+    rideLight.color.set(K().col); rideLight.intensity = 1.6; rideLight.position.set(Math.cos(rideBeam.phase) * r, RING_Y, Math.sin(rideBeam.phase) * r);
+  } else {
+    rideLight.intensity = 0; cam.fov = 55; const t = view.target, cp = Math.cos(view.pitch);
+    cam.position.set(t.x + Math.sin(view.yaw) * cp * view.dist, t.y + Math.sin(view.pitch) * view.dist, t.z + Math.cos(view.yaw) * cp * view.dist); cam.lookAt(t);
+  }
+  const w = innerWidth, h = innerHeight; if (cv.width !== Math.round(w * renderer.getPixelRatio()) || cv.height !== Math.round(h * renderer.getPixelRatio())) renderer.setSize(w, h, false);
+  cam.aspect = w / h; cam.updateProjectionMatrix(); renderer.render(scene, cam);
+  // readouts (a few times a second)
+  if ((uiT -= dt) > 0) return; uiT = 0.12;
+  const g = maxE ? gammaOf(maxE) : 0;
+  $('hE').textContent = maxE ? fmtE(maxE) : 'no beam'; $('hV').textContent = maxE ? fmtSpeed(g) : '—';
+  S.beams.forEach((b, i) => { $(i ? 'rB' : 'rA').textContent = b ? fmtE(b.E) : 'off'; });
+  $('rG').textContent = maxE ? (g < 100 ? g.toFixed(2) : Math.round(g).toLocaleString()) : '—';
+  $('rL').textContent = maxE ? Math.round((1 - oneMinusBeta(g)) * C / CIRC).toLocaleString() : '—';
+  $('rC').textContent = S.beams[0] && S.beams[1] ? fmtE(S.beams[0].E + S.beams[1].E) : 'needs both beams'; $('rN').textContent = S.events.toLocaleString();
+  const need = maxE ? bNeeded(maxE) : 0; $('bNeed').textContent = maxE ? need.toFixed(3) + ' T' + (need > 9 ? ' (over max!)' : '') : '—';
+  $('bV').textContent = S.B.toFixed(2) + ' T'; if (S.auto || document.activeElement !== $('bf')) $('bf').value = Math.round(S.B * 100);
+  const off = rideBeam ? rideBeam.off : 0; $('pos').style.left = `calc(${50 + Math.max(-1, Math.min(1, off)) * 44}% - 8px)`; $('pos').style.background = Math.abs(off) > .6 ? 'var(--bad)' : 'var(--beam)';
+}
+requestAnimationFrame(frame);
+toast('Inject a beam, turn on the RF cavities, and go!');
+}
+</script>
+</body>
+</html>
