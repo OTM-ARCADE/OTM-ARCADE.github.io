@@ -395,7 +395,7 @@ function cryptoHandle(m) {
     } return out; }
   if (m.t === 'hole') { if (m.items.length !== 2 || m.items.some((it) => MP.stripped.has(it.pos))) return 'bad';
     const ids = m.items.map((it) => CARDIDX.get(lock(it.v, MP.key.d))); if (ids.some((x) => x == null) || ids[0] === ids[1]) return 'bad';
-    MP.myHole = ids; for (const it of m.items) MP.myPos.add(it.pos); return 'ok'; }
+    MP.myHole = ids; for (const it of m.items) MP.myPos.add(it.pos); return m.x ? { r: 'ok', c: ids } : 'ok'; }
   if (m.t === 'reveal') return { k: MP.key.k.toString(16), cards: MP.myHole };
   return null;
 }
@@ -529,7 +529,7 @@ async function mpStartHand() {
   if (busy || H || MP.role !== 'host') return; busy = true; SEEN.clear(); say('');
   for (const p of G.players) if (!p.gone && p.stack <= 0) { p.stack = START; p.said = 'Rebought ' + fmt(START); }
   MP.hand++; H = { board: [], cur: 0, minR: BB, street: 0, show: false, holeEnc: {}, turn: -1 };
-  for (const p of G.players) Object.assign(p, { hole: [], holePos: [], bet: 0, total: 0, folded: false, allIn: false, acted: false, mayRaise: true, dealt: !p.gone && p.stack > 0, said: p.said && p.said.startsWith('Rebought') ? p.said : '', win: false, hn: '', revealed: false, bestCards: null });
+  for (const p of G.players) Object.assign(p, { hole: [], holePos: [], bet: 0, total: 0, folded: false, allIn: false, acted: false, mayRaise: true, spyHole: null, dealt: !p.gone && p.stack > 0, said: p.said && p.said.startsWith('Rebought') ? p.said : '', win: false, hn: '', revealed: false, bestCards: null });
   const dealt = G.players.filter((p) => p.dealt);
   if (dealt.length < 2) { H = null; busy = false; panel('pDeal'); say('Waiting for more players.'); render(); return; }
   G.button = nextIdx(G.button, (p) => p.dealt);
@@ -546,7 +546,8 @@ async function mpStartHand() {
     let items = dealt.flatMap((p) => p.holePos.map((ps) => ({ pos: ps, owner: G.players.indexOf(p), v: deck[ps] })));
     for (const p of dealt) { const out = await mpAsk(p, { t: 'strip', items }); if (!out || out.length !== items.length) throw 'gone'; items = out; }
     for (const p of dealt) { const seat = G.players.indexOf(p), mine = items.filter((it) => it.owner === seat); H.holeEnc[seat] = mine.map((it) => it.v);
-      if ((await mpAsk(p, { t: 'hole', items: mine })) !== 'ok') throw 'bad'; p.hole = p.peer ? [null, null] : MP.myHole.slice(); render(); await sleep(120); }
+      const hr = await mpAsk(p, { t: 'hole', items: mine, x: MP.spy ? 1 : 0 }); if (hr !== 'ok' && !(hr && hr.r === 'ok')) throw 'bad';
+      p.spyHole = hr && hr.c ? hr.c.slice() : null; p.hole = p.peer ? [null, null] : MP.myHole.slice(); render(); await sleep(120); }
     broadcast({ t: 'holeEnc', hand: MP.hand, enc: H.holeEnc }); H.pos = pos;
     await betting(nextIdx(bbI, (q) => q.dealt));
     for (const [n, label] of [[3, 'Flop'], [1, 'Turn'], [1, 'River']]) {
@@ -606,12 +607,20 @@ function lobbySheet() {
 }
 // ---- console command: peek at the bots' cards (solo games only) ----
 window.peek = () => {
-  if (MP.on) { console.log("%cIn multiplayer, other players' cards never reach your computer in a form it can read: each one stays locked with its owner's key until showdown. So there's nothing to peek at.", 'font-weight:bold'); return; }
+  if (MP.on) {
+    if (MP.role !== 'host') { console.log('peek() only works for the host of an online table. Host the table yourself to use it.'); return; }
+    if (!MP.spy) { MP.spy = true; console.log('%cpeek() is on for this table. It starts with the next hand you deal. Nobody else can tell.', 'font-weight:bold'); if (!H) return; }
+    if (!H) { console.log('No hand in progress. Deal one, then type peek()'); return; }
+    const others = G.players.filter((q) => q.dealt && q.peer);
+    if (!others.some((q) => q.spyHole)) { console.log('This hand was dealt before peek() was on. Type peek() again next hand.'); return; }
+    const rows = others.map((q) => ({ name: q.name, cards: q.spyHole ? q.spyHole.map(cardName).join(' ') : '?', status: q.folded ? 'folded' : 'in', 'win chance now': q.spyHole && !q.folded ? Math.round(equity(q.spyHole, H.board, G.players.filter(inHand).length - 1, 300) * 100) + '%' : '-' }));
+    console.table(rows); return rows.map((x) => x.name + ': ' + x.cards).join(' | ');
+  }
   if (!H) { console.log('No hand in progress. Deal one, then type peek()'); return; }
   const rows = G.players.filter((q) => q.bot && q.dealt).map((q) => ({ name: q.name, cards: q.hole.map(cardName).join(' '), status: q.folded ? 'folded' : 'in', 'win chance now': Math.round(equity(q.hole, H.board, G.players.filter(inHand).length - 1, 300) * 100) + '%' }));
   console.table(rows); return rows.map((x) => x.name + ': ' + x.cards).join(' | ');
 };
-console.log('%cFair Poker: playing solo? Type peek() to see the bots\' cards.', 'color:#9fe8a0');
+console.log('%cFair Poker: type peek() to see the other players\' cards.', 'color:#9fe8a0');
 
 /* ================= Sheets ================= */
 function openSheet(t, html) { $('#shTitle').textContent = t; $('#shBody').innerHTML = html; $('#sheet').classList.add('on'); }
