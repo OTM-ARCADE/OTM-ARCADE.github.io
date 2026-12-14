@@ -4,12 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
 <title>Blackjack Rogue</title>
-<meta name="claude:search" content="A roguelike blackjack game: start each run with 500 play chips and build the biggest pile you can while the minimum bet keeps rising. Pick power-ups every 20 hands and when a run fails; legacy power-ups last until five runs in a row miss your record. Every shoe is still shuffled from a secure seed whose fingerprint is shown before play and revealed after, so the deal can be verified. Also called 21, a casino card game with play-money chips.">
+<meta name="claude:search" content="A roguelike blackjack game: start each run with 500 play chips and build the biggest pile you can while the minimum bet keeps rising. Pick power-ups every 20 hands and when a run fails; legacy power-ups last until five runs in a row miss your record. Every shoe is still shuffled from a secure seed whose fingerprint is shown before play and revealed after, so the deal can be verified. Also called 21, a casino card game with play-money chips, drawn in a cel-shaded storybook style over a painted meadow.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fair 21">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="theme-color" content="#0b0f0c">
+<meta name="theme-color" content="#3d5137">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Lilita+One&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
 <style>
@@ -229,6 +229,76 @@ background:linear-gradient(var(--a),var(--b));box-shadow:inset 0 0 0 2px #fff3,0
 </style>
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle"><div class="sh"><header><h2 id="shTitle"></h2><button class="x" id="shClose" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="sb" id="shBody"></div></div></div>
 
+<!-- ===== Cel-shaded look: a painted meadow behind the table, flat colors with hard shadow bands and ink outlines ===== -->
+<div id="sky" aria-hidden="true"><svg viewBox="0 0 1200 800" preserveAspectRatio="xMidYMax slice">
+  <defs><linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cc6df"/><stop offset=".55" stop-color="#bfe3df"/><stop offset=".8" stop-color="#f6ecc8"/></linearGradient>
+  <radialGradient id="sunG"><stop offset="0" stop-color="#fff7d6"/><stop offset=".35" stop-color="#fff2c2" stop-opacity=".8"/><stop offset="1" stop-color="#fff2c2" stop-opacity="0"/></radialGradient></defs>
+  <rect width="1200" height="800" fill="url(#skyG)"/>
+  <circle cx="930" cy="250" r="230" fill="url(#sunG)"/>
+  <g class="clouds"><g fill="#ffffff"><path d="M120 170c10-40 70-50 90-20 20-35 90-30 95 15 35-5 55 30 30 45H115c-30-5-25-40 5-40z"/><path d="M640 110c8-30 55-38 70-15 16-28 72-24 76 12 28-4 44 24 24 36H632c-24-4-20-32 8-33z"/></g>
+    <g fill="#dbeaf0"><path d="M115 210h220c-12 10-30 12-45 12H140c-15 0-27-4-25-12z"/><path d="M632 143h176c-10 8-24 10-36 10H652c-12 0-22-3-20-10z"/></g></g>
+  <path d="M0 470L90 400 170 430 270 340 360 410 450 360 560 430 650 330 760 420 860 370 960 430 1060 350 1200 420V800H0z" fill="#a9b8d8"/>
+  <path d="M0 470L90 400 170 430 270 340 300 360 230 430 150 455z M650 330 700 368 640 420 600 405z M1060 350 1110 380 1050 430 1010 410z" fill="#bfcbe4"/>
+  <path d="M0 540Q150 470 300 520T620 500T930 520T1200 490V800H0z" fill="#86b48c"/>
+  <path d="M0 540Q150 470 300 520 250 510 140 530 60 548 0 560z M620 500Q760 470 930 520 820 505 700 512z" fill="#9cc79a"/>
+  <g fill="#4f8a5a"><path d="M180 500l14-40 14 40z"/><path d="M205 505l11-30 11 30z"/><path d="M760 492l15-44 15 44z"/><path d="M790 498l11-32 11 32z"/><path d="M1040 495l13-38 13 38z"/></g>
+  <path d="M0 610Q200 560 420 600T860 590T1200 570V800H0z" fill="#5e9a55"/>
+  <path d="M0 610Q200 560 420 600 330 590 200 598 90 606 0 626z M860 590Q1000 565 1200 570 1080 575 960 592z" fill="#78b264"/>
+  <g><g fill="#3f7a3f"><circle cx="90" cy="585" r="26"/><circle cx="1110" cy="560" r="30"/><circle cx="560" cy="590" r="18"/></g>
+    <g fill="#5a9a4c"><path d="M64 580a26 26 0 0 1 46-14c-14 0-30 4-46 14z"/><path d="M1080 552a30 30 0 0 1 54-16c-16 0-35 5-54 16z"/></g>
+    <g fill="#6b4a2b"><rect x="86" y="606" width="8" height="18"/><rect x="1106" y="586" width="8" height="20"/><rect x="557" y="604" width="6" height="12"/></g></g>
+  <path d="M0 680Q300 640 600 670T1200 650V800H0z" fill="#4c8644"/>
+</svg></div>
+<style>
+/* CEL SHADING: flat fills, one hard-edged shadow band, dark ink outlines, solid offset shadows. */
+:root{--ink2:#2b2a22;--paper:#fbf4e3;--cel:#0000002e}
+#sky{position:fixed;inset:0;z-index:-1;pointer-events:none}#sky svg{width:100%;height:100%;display:block}
+#sky .clouds{animation:drift 90s linear infinite alternate}@keyframes drift{to{transform:translateX(120px)}}
+body{background:transparent}
+@media(min-width:900px){#table{margin-top:28px}}
+#top{background:#3d5137;box-shadow:inset 0 -4px 0 #2e3f2a,0 3px 0 var(--ink2)}
+.bal{background:#7a4f2a;box-shadow:inset 0 -5px 0 #5f3c1f,0 0 0 3px var(--ink2)}
+.coin{background:#f3c94e;box-shadow:inset -3px -3px 0 #c99a2a,0 0 0 2px var(--ink2)}
+.run,.tb{background:#53683f;box-shadow:inset 0 -4px 0 #415334,0 0 0 3px var(--ink2);color:#fdf6dc}
+.tb.fair{color:#c8f5a2}.run b{color:#ffd65a}
+.meter{background:#2f3d2a;box-shadow:0 0 0 2px var(--ink2)}.meter i{background:linear-gradient(#7ec7e6 0 50%,#5aa7cc 50%)}
+#table{width:min(860px,calc(100% - 20px));align-self:center;margin:12px 0 4px;border-radius:30px;
+  background:#5f9d57;box-shadow:inset 0 0 0 4px var(--ink2),inset 0 0 0 16px #4f8a4a,inset 0 -40px 0 16px #538f4c,0 8px 0 var(--ink2)}
+#table::before{opacity:.07;background:repeating-linear-gradient(135deg,#fff 0 2px,transparent 2px 12px);border-radius:30px}
+#table::after{left:14px;right:14px;bottom:-2px;height:14px;background:linear-gradient(#a3703d 0 55%,#83552c 55%);border-radius:0 0 20px 20px;box-shadow:0 0 0 3px var(--ink2)}
+.arc text{fill:#fff6da}
+.arc path[stroke="#c9a24a"]{stroke:#f2c14e;opacity:1}.arc path[stroke="#1d6533"]{stroke:#4a8445}
+.card{box-shadow:4px 5px 0 var(--cel)}
+.face{background:var(--paper);color:var(--ink2);box-shadow:inset 0 0 0 2.5px var(--ink2),inset -5px -6px 0 #efe3c4}
+.face.red{color:#c8402f}
+.court{background:linear-gradient(#f6d27a 0 56%,#e3a93f 56%);box-shadow:inset 0 0 0 2.5px var(--ink2)}
+.back{background:linear-gradient(135deg,transparent 0 46%,#ffffff26 46% 54%,transparent 54%) 0 0/14px 14px,linear-gradient(#3f9aa8 0 58%,#2f7f8c 58%);box-shadow:inset 0 0 0 2.5px var(--ink2),inset 0 0 0 6px #fbf4e3,inset 0 0 0 8.5px var(--ink2)}
+.shoebox span.back{box-shadow:inset 0 0 0 2.5px var(--ink2),inset 0 0 0 6px #fbf4e3,inset 0 0 0 8.5px var(--ink2),3px 4px 0 var(--cel)}
+.tray{background:linear-gradient(135deg,#d9b27a 0 55%,#b88a52 55%);box-shadow:0 0 0 3px var(--ink2),4px 5px 0 var(--cel)}
+.chip{background:radial-gradient(circle,var(--c) 0 44%,#fbf4e3 45% 52%,transparent 53%),repeating-conic-gradient(from 8deg,var(--c) 0 30deg,#fbf4e3 30deg 45deg);box-shadow:0 0 0 2.5px var(--ink2),inset -3px -4px 0 #0003,0 4px 0 var(--ink2)}
+.bub{background:var(--paper);color:var(--ink2);box-shadow:0 0 0 3px var(--ink2),0 4px 0 var(--cel)}
+.bub::after{box-shadow:none!important;background:var(--paper)}
+.bub.bust{background:#e2604a;color:#fff}.bub.bj{background:linear-gradient(#ffd65a 0 55%,#efb03a 55%);color:var(--ink2)}
+.btn{background:linear-gradient(var(--a) 0 60%,var(--b) 60%);color:#fffbe8;text-shadow:0 2px 0 var(--ink2);box-shadow:0 0 0 3px var(--ink2),0 6px 0 3px var(--ink2)}
+.btn:active{box-shadow:0 0 0 3px var(--ink2),0 2px 0 3px var(--ink2)}
+.btn.stand{--a:#e2604a;--b:#c4442f}.btn.split{--a:#f2b24a;--b:#d98f28}.btn.double{--a:#5a8fe0;--b:#3f6fc4}.btn.hit{--a:#7cc463;--b:#5aa246}.btn.deal{--a:#7cc463;--b:#5aa246}.btn.clear{--a:#a4a49a;--b:#86867c}.btn.surr{--a:#b9b4a4;--b:#9a9585}
+.btn.no{--a:#e2604a;--b:#c4442f}.btn.yes{--a:#5a8fe0;--b:#3f6fc4}
+.btn svg{stroke:var(--ink2)}
+#hint{background:#fbf4e3;color:var(--ink2);box-shadow:0 0 0 3px var(--ink2),0 4px 0 var(--ink2)}
+#hands[data-n] .ph.on{background:#ffffff22;box-shadow:0 0 0 3px #ffd65a,0 0 0 6px var(--ink2)}
+.tag{background:var(--ink2);box-shadow:0 0 0 2px #fbf4e3}
+.pu{box-shadow:0 0 0 2.5px var(--ink2),0 3px 0 var(--ink2)}.pu.legacy{background:linear-gradient(#a07ae6 0 58%,#7d55c9 58%)}.pu.run{background:linear-gradient(#f2a54e 0 58%,#d9842e 58%)}
+#banner b{background:none;color:#ffd65a;-webkit-text-fill-color:#ffd65a;-webkit-text-stroke:4px var(--ink2);paint-order:stroke fill;filter:drop-shadow(0 5px 0 var(--ink2))}
+#banner.lose b{color:#fbf4e3;-webkit-text-fill-color:#fbf4e3}
+#banner span{color:#fffbe8;text-shadow:0 2px 0 var(--ink2),0 0 6px #0006}
+#toast{background:var(--paper);color:var(--ink2);box-shadow:0 0 0 3px var(--ink2),0 4px 0 var(--ink2)}
+#bar{background:transparent}
+.sh{background:#2f3d2a;box-shadow:0 0 0 3px var(--ink2),0 -6px 0 var(--ink2)}
+.pick{background:#3f5236;box-shadow:inset 0 -5px 0 #33452c,0 0 0 3px var(--ink2)}
+.sbtn,.sb .sbtn{background:#53683f;box-shadow:inset 0 -4px 0 #415334,0 0 0 3px var(--ink2)}
+.grid div{background:#3a4a33;box-shadow:0 0 0 2px var(--ink2)}
+</style>
+
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -381,7 +451,7 @@ function renderRun(){const g=G();
   $('#tp1').textContent=has('bj2')?'BLACKJACK PAYS 2 TO 1':'BLACKJACK PAYS 3 TO 2';$('#tp2').textContent=has('s17')?'Dealer Stands on Soft 17':'Dealer Must Hit on Soft 17';$('#tp3').textContent=has('insur')?'INSURANCE PAYS 3 TO 1':'INSURANCE PAYS 2 TO 1';$('#runTop').textContent=`Run ${g.run} · Hand ${g.hands+1}`;$('#runSub').textContent=`Min bet ${fmt(MIN())} · Best ${fmt(g.record)}`;
   const list=[...new Set(g.legacy)].map(id=>['legacy',id]).concat([...new Set(g.runPU)].map(id=>['run',id]));
   $('#pus').innerHTML=list.map(([k,id])=>{const n=k==='legacy'?g.legacy.filter(x=>x===id).length:g.runPU.filter(x=>x===id).length;
-    return `<span class="pu ${k}" title="${PU[id].d}">${PU[id].n}${n>1?` <i>x${n}</i>`:''}${id==='shield'&&g.shield?` <i>(${g.shield})</i>`:''}</span>`}).join('')}
+    return `<span class="pu ${k}" title="${PU[id].d}">${PU[id].n}${n>1?' x'+n:''}${id==='shield'&&g.shield?' ('+g.shield+' left)':''}</span>`}).join('')}
 function bar(which){for(const id of['betbar','actbar','insbar'])$('#'+id).hidden=id!==which}
 let tt;function toast(msg,ms=2600){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),ms)}
 function banner(big,sub,lose){const b=$('#banner');b.querySelector('b').textContent=big;b.querySelector('span').textContent=sub;b.className='on'+(lose?' lose':'');
