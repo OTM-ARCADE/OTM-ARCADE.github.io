@@ -23290,6 +23290,7 @@ console.log('%cOTM Stickmen loaded! Type stickman.overlay() to fight on the webs
     { g: 'ds', v: 'v1.0', t: 'Overlay DS', n: ['New: a Nintendo DS emulator window (EmulatorJS) that runs on the page or pasted into the console', 'Load your own .nds game (no games included). Click the bottom screen to touch it', 'Pick DeSmuME (no BIOS needed) or melonDS', 'It loads the emulator from the internet, so strict sites (and the Claude version of this site) block it. Use the GitHub site'] },
     { g: 'utmod', v: 'v1.0', t: 'Undertale Mod Menu', n: ['New on the site: a mod menu for Undertale on PC. Press TAB in the game', 'Sprint by holding X or Shift, at 2X or 3X speed. It stops at walls', 'Play as your own character from almost any sprite sheet, and switch back to Frisk any time', 'The download has the mod, a test character, a sprite sheet guide and full install steps'] },
     { g: 'poker', v: 'v1.0', t: 'Fair Poker', n: ['New: no-limit Texas Hold\'em against 1 to 5 bots, with play-money chips', 'Provably fair: the game seals its seed before your seed is mixed in, and revealed seeds let you re-check every card of every hand', 'Bots only get their own two cards and the public table; their bluffs never touch the deck', 'No rake, side pots and odd chips by the standard rules, and an Odds button for your win chance'] },
+    { g: 'bj', v: 'v2.2', t: 'Red and black', n: ['Darker red-and-black look: crimson curtains with gold trim, a black diamond wall and a red felt table', 'Card backs, buttons and badges recolored in red, black and gold, still cel-shaded'] },
     { g: 'bj', v: 'v2.1', t: 'Cel-shaded', n: ['New cel-shaded storybook look: a painted meadow with hills, drifting clouds and trees behind the table', 'Cards, chips, buttons and the table use flat colors with hard shadow bands and ink outlines'] },
     { g: 'bj', v: 'v2.0', t: 'Roguelike', n: ['Now a roguelike: each run starts with 500 chips, and your score is the most chips you reach', 'The minimum bet climbs every 10 hands. You fail when you can\'t afford it', 'Failing gives a legacy power-up you keep, until 5 failed runs in a row don\'t beat your record', 'Every 20 hands, pick a run power-up that lasts until you fail', '17 power-ups: X-Ray Specs, Golden Blackjack, Bust Shield, Five-Card Charlie, Card Counter and more', 'Power-ups never touch the cards, so every shoe is still provably fair'] },
     { g: 'bj', v: 'v1.0', t: 'Fair Blackjack', n: ['New: blackjack on a green felt table with play-money chips', 'Hit, stand, double, split (up to 4 hands) and insurance, with basic-strategy hints', 'Provably fair: each shoe\'s seed fingerprint is shown before dealing and the seed is revealed after, so you can verify every card', 'Stats, free chips when you run low, and keyboard controls'] },
@@ -23390,7 +23391,7 @@ console.log('%cOTM Stickmen loaded! Type stickman.overlay() to fight on the webs
     lines: { title: '/open line engine', ver: 'v1.1', code: '' },
     utmod: { title: 'Undertale Mod Menu', ver: 'v1.0', code: '' },
     poker: { title: 'Fair Poker', ver: 'v1.0', code: '// Fair Poker is a page game, so there is no console code.\n// Play it on the OTM ARCADE site: https://otm-arcade.github.io/fair-poker.html' },
-    bj: { title: 'Fair Blackjack', ver: 'v2.1', code: '// Fair Blackjack is a page game, so there is no console code.\n// Play it on the OTM ARCADE site: https://otm-arcade.github.io/fair-blackjack.html' },
+    bj: { title: 'Fair Blackjack', ver: 'v2.2', code: '// Fair Blackjack is a page game, so there is no console code.\n// Play it on the OTM ARCADE site: https://otm-arcade.github.io/fair-blackjack.html' },
     accel: { title: 'Particle Accelerator', ver: 'v1.1', code: '// Particle Accelerator is a 3D page game, so there is no console code.\n// Play it on the OTM ARCADE site: https://otm-arcade.github.io/particle-accelerator.html' },
     dry: { title: 'Dry Wall', ver: 'v1.1', code: $('otm-dry-code').textContent.replace(/^\n/, '') },
     stomp: { title: 'OTM Stomp', ver: 'v1.8', code: $('otm-stomp-code').textContent.replace(/^\n/, '') },
@@ -23432,7 +23433,7 @@ console.log('%cOTM Stickmen loaded! Type stickman.overlay() to fight on the webs
     else { $('creator-msg').className = 'bad'; $('creator-msg').textContent = 'wrong code'; }
   };
   creatorMsg();
-  const LATEST = { stick: 'v12.4', mono: 'v2.2', gba: 'v1.0', snes: 'v1.0', mori: 'v0.1', lines: 'v1.1', speed: 'v3.2', calc: 'v1.2', anim: 'v2.0', stomp: 'v1.8', dry: 'v1.1', accel: 'v1.1', bj: 'v2.1', poker: 'v1.0', ds: 'v1.7', psp: 'v1.3', leave: 'v1.0' };
+  const LATEST = { stick: 'v12.4', mono: 'v2.2', gba: 'v1.0', snes: 'v1.0', mori: 'v0.1', lines: 'v1.1', speed: 'v3.2', calc: 'v1.2', anim: 'v2.0', stomp: 'v1.8', dry: 'v1.1', accel: 'v1.1', bj: 'v2.2', poker: 'v1.0', ds: 'v1.7', psp: 'v1.3', leave: 'v1.0' };
   let current = null;
   const toast = (msg) => { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 1800); };
 
