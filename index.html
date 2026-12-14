@@ -16319,12 +16319,31 @@ console.log('Godspeed 💤 Good Try loaded! Esc on the title screen (or ✕ Clos
     if ((e.key === 'Delete' || e.key === 'Backspace') && cur && mode === 'pick' && !typing) { e.preventDefault(); e.stopPropagation(); delBtn.click(); }
   };
   const evs = [['mousemove', onMove], ['click', onClick], ['mousedown', block], ['mouseup', block], ['pointerdown', block], ['pointerup', block], ['auxclick', block], ['dblclick', block], ['submit', block], ['keydown', onKey]];
+  // keep the website from seeing keys typed in the editor's window (some sites block Backspace or steal letters for shortcuts)
+  const KEYS = ['keydown', 'keypress', 'keyup', 'beforeinput', 'input', 'paste', 'cut', 'copy'];
+  for (const t of KEYS) root.addEventListener(t, (e) => e.stopPropagation());
+  // if a site blocked the key anyway, type it ourselves
+  const fixKeys = (inp) => inp.addEventListener('keydown', (e) => {
+    if (!e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    let a = inp.selectionStart, z = inp.selectionEnd, txt = '';
+    if (e.key === 'Backspace' || e.key === 'Delete') { if (a === z) { if (e.key === 'Backspace') { if (!a) return; a--; } else { if (z >= inp.value.length) return; z++; } } }
+    else if (e.key === 'Enter' && inp.tagName === 'TEXTAREA') txt = '\n';
+    else if (e.key.length === 1) txt = e.key; else return;
+    inp.setRangeText(txt, a, z, 'end'); inp.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  // in ✏️ Type mode, the site's own key shortcuts are paused so they don't get in the way of typing
+  const typeShield = (e) => {
+    if (mode !== 'type' || isOurs(e)) return;
+    if (e.type === 'keydown' && e.defaultPrevented && !e.ctrlKey && !e.metaKey && (e.key === 'Backspace' || e.key === 'Delete')) { try { document.execCommand(e.key === 'Backspace' ? 'delete' : 'forwardDelete'); } catch (er) {} }
+    e.stopImmediatePropagation();
+  };
   for (const [t, f] of evs) window.addEventListener(t, f, true);
+  for (const t of ['keydown', 'keypress', 'keyup']) window.addEventListener(t, typeShield, true);
   let raf = 0; const follow = () => { raf = requestAnimationFrame(follow); if (cur) place(selBox, selTag, cur); };
   follow();
 
   // ---- wiring ----
-  undoBtn.onclick = undo;
+  undoBtn.onclick = undo; fixKeys(textArea); fixKeys(picUrl);
   pickBtn.onclick = () => setMode(mode === 'pick' ? 'none' : 'pick');
   typeBtn.onclick = () => setMode(mode === 'type' ? 'none' : 'type');
   upBtn.onclick = () => cur && cur.parentElement && pick(cur.parentElement);
@@ -16376,7 +16395,7 @@ console.log('Godspeed 💤 Good Try loaded! Esc on the title screen (or ✕ Clos
     const up = () => { bar.removeEventListener('pointermove', mv); bar.removeEventListener('pointerup', up); }; bar.addEventListener('pointermove', mv); bar.addEventListener('pointerup', up);
   });
   function off() {
-    for (const [t, f] of evs) window.removeEventListener(t, f, true); cancelAnimationFrame(raf);
+    for (const [t, f] of evs) window.removeEventListener(t, f, true); for (const t of ['keydown', 'keypress', 'keyup']) window.removeEventListener(t, typeShield, true); cancelAnimationFrame(raf);
     try { if (mode === 'type') document.designMode = 'off'; } catch (e) {}
     host.remove(); delete window.__otmEditor; console.log('Overlay Editor closed. Your changes stay until you reload the page.');
   }
@@ -16566,12 +16585,31 @@ console.log('Godspeed 💤 Good Try loaded! Esc on the title screen (or ✕ Clos
     if ((e.key === 'Delete' || e.key === 'Backspace') && cur && mode === 'pick' && !typing) { e.preventDefault(); e.stopPropagation(); delBtn.click(); }
   };
   const evs = [['mousemove', onMove], ['click', onClick], ['mousedown', block], ['mouseup', block], ['pointerdown', block], ['pointerup', block], ['auxclick', block], ['dblclick', block], ['submit', block], ['keydown', onKey]];
+  // keep the website from seeing keys typed in the editor's window (some sites block Backspace or steal letters for shortcuts)
+  const KEYS = ['keydown', 'keypress', 'keyup', 'beforeinput', 'input', 'paste', 'cut', 'copy'];
+  for (const t of KEYS) root.addEventListener(t, (e) => e.stopPropagation());
+  // if a site blocked the key anyway, type it ourselves
+  const fixKeys = (inp) => inp.addEventListener('keydown', (e) => {
+    if (!e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing) return;
+    let a = inp.selectionStart, z = inp.selectionEnd, txt = '';
+    if (e.key === 'Backspace' || e.key === 'Delete') { if (a === z) { if (e.key === 'Backspace') { if (!a) return; a--; } else { if (z >= inp.value.length) return; z++; } } }
+    else if (e.key === 'Enter' && inp.tagName === 'TEXTAREA') txt = '\n';
+    else if (e.key.length === 1) txt = e.key; else return;
+    inp.setRangeText(txt, a, z, 'end'); inp.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  // in ✏️ Type mode, the site's own key shortcuts are paused so they don't get in the way of typing
+  const typeShield = (e) => {
+    if (mode !== 'type' || isOurs(e)) return;
+    if (e.type === 'keydown' && e.defaultPrevented && !e.ctrlKey && !e.metaKey && (e.key === 'Backspace' || e.key === 'Delete')) { try { document.execCommand(e.key === 'Backspace' ? 'delete' : 'forwardDelete'); } catch (er) {} }
+    e.stopImmediatePropagation();
+  };
   for (const [t, f] of evs) window.addEventListener(t, f, true);
+  for (const t of ['keydown', 'keypress', 'keyup']) window.addEventListener(t, typeShield, true);
   let raf = 0; const follow = () => { raf = requestAnimationFrame(follow); if (cur) place(selBox, selTag, cur); };
   follow();
 
   // ---- wiring ----
-  undoBtn.onclick = undo;
+  undoBtn.onclick = undo; fixKeys(textArea); fixKeys(picUrl);
   pickBtn.onclick = () => setMode(mode === 'pick' ? 'none' : 'pick');
   typeBtn.onclick = () => setMode(mode === 'type' ? 'none' : 'type');
   upBtn.onclick = () => cur && cur.parentElement && pick(cur.parentElement);
@@ -16623,7 +16661,7 @@ console.log('Godspeed 💤 Good Try loaded! Esc on the title screen (or ✕ Clos
     const up = () => { bar.removeEventListener('pointermove', mv); bar.removeEventListener('pointerup', up); }; bar.addEventListener('pointermove', mv); bar.addEventListener('pointerup', up);
   });
   function off() {
-    for (const [t, f] of evs) window.removeEventListener(t, f, true); cancelAnimationFrame(raf);
+    for (const [t, f] of evs) window.removeEventListener(t, f, true); for (const t of ['keydown', 'keypress', 'keyup']) window.removeEventListener(t, typeShield, true); cancelAnimationFrame(raf);
     try { if (mode === 'type') document.designMode = 'off'; } catch (e) {}
     host.remove(); delete window.__otmEditor; console.log('Overlay Editor closed. Your changes stay until you reload the page.');
   }
@@ -23774,6 +23812,7 @@ console.log('%cOTM Stickmen loaded! Type stickman.overlay() to fight on the webs
 <script>
 (() => {
   const RELEASES = [
+    { g: 'edit', v: 'v1.1', t: 'Backspace fix', n: ['Backspace and other keys work in the editor on sites that block them or use them for shortcuts', 'In ✏️ Type mode, the site\'s own key shortcuts are paused so typing works'] },
     { g: 'edit', v: 'v1.0', t: 'Overlay Editor', n: ['New console tool: paste it on any site, then click anything to change its words, colors, size and pictures', 'Hide, delete, copy or move things around. ✏️ Type mode lets you write anywhere on the page', 'Undo with Ctrl+Z or ↶. Only your screen changes: reloading puts the page back. Leave Guard is built in'] },
     { g: 'site', v: 'v1.2', t: 'Leave Guard everywhere', n: ['Every console code now has Leave Guard built in: Chrome asks "Leave site?" before you leave the page you pasted it on', 'Click the page once after pasting so Chrome allows it. Turn it off with __otmLeaveGuard.off()'] },
     { g: 'site', v: 'v1.1', t: 'OTM Games site', n: ['Games now open on top of the site, like Monochrome, instead of a new tab: Stick Animator, OTM Stomp, Dry Wall, Particle Accelerator, Open Line Engine and Moribund', 'A ← Back button (or your browser\'s Back) takes you right back to the menu', 'OTM PSP opens in the same tab and has a big Back button'] },
@@ -23886,7 +23925,7 @@ console.log('%cOTM Stickmen loaded! Type stickman.overlay() to fight on the webs
     online: { title: 'OTM Stickman Fight', ver: 'v12.4 online', code: $('otm-online-code').textContent },
     mono: { title: 'Monochrome OTM', ver: 'v2.2', code: $('otm-mono-code').textContent },
     leave: { title: 'Leave Guard', ver: 'v1.0', code: $('otm-leave-code').textContent.replace(/^\n/, '') },
-    edit: { title: 'Overlay Editor', ver: 'v1.0', code: $('otm-edit-code').textContent.replace(/^\n/, '') },
+    edit: { title: 'Overlay Editor', ver: 'v1.1', code: $('otm-edit-code').textContent.replace(/^\n/, '') },
     psp: { title: 'OTM PSP', ver: 'v1.3', code: '// OTM PSP is its own page, so there is no console code.\n// Open it here: https://otm-games.github.io/psp.html' },
     ds: { title: 'Overlay DS', ver: 'v1.7', code: $('otm-ds-code').textContent.replace(/^\n/, '') },
     gba: { title: 'Overlay GBA', ver: 'v1.0', code: $('otm-gba-code').textContent.replace(/^\n/, '') },
@@ -23937,7 +23976,7 @@ console.log('%cOTM Stickmen loaded! Type stickman.overlay() to fight on the webs
     else { $('creator-msg').className = 'bad'; $('creator-msg').textContent = 'wrong code'; }
   };
   creatorMsg();
-  const LATEST = { stick: 'v12.4', mono: 'v2.2', gba: 'v1.0', snes: 'v1.0', mori: 'v0.1', lines: 'v1.1', speed: 'v3.2', calc: 'v1.2', anim: 'v2.0', stomp: 'v1.8', dry: 'v1.1', accel: 'v1.1', bj: 'v2.2', poker: 'v1.1', ds: 'v1.7', psp: 'v1.3', leave: 'v1.0', edit: 'v1.0' };
+  const LATEST = { stick: 'v12.4', mono: 'v2.2', gba: 'v1.0', snes: 'v1.0', mori: 'v0.1', lines: 'v1.1', speed: 'v3.2', calc: 'v1.2', anim: 'v2.0', stomp: 'v1.8', dry: 'v1.1', accel: 'v1.1', bj: 'v2.2', poker: 'v1.1', ds: 'v1.7', psp: 'v1.3', leave: 'v1.0', edit: 'v1.1' };
   let current = null;
   const toast = (msg) => { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 1800); };
 
