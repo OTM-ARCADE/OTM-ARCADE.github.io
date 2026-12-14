@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<title>Fair Blackjack</title>
-<meta name="claude:search" content="A free-to-play blackjack card game on a green felt casino table with chips, hit, stand, double and split buttons. Every shoe is shuffled from a secure random seed whose SHA-256 fingerprint is shown before play and revealed afterwards so the player can verify the deal was not rigged. Also called 21, a casino card game with play-money chips and basic strategy hints.">
+<title>Blackjack Rogue</title>
+<meta name="claude:search" content="A roguelike blackjack game: start each run with 500 play chips and build the biggest pile you can while the minimum bet keeps rising. Pick power-ups every 20 hands and when a run fails; legacy power-ups last until five runs in a row miss your record. Every shoe is still shuffled from a secure seed whose fingerprint is shown before play and revealed after, so the deal can be verified. Also called 21, a casino card game with play-money chips.">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Fair 21">
@@ -40,10 +40,17 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .tb.fair{color:#9fe8a0}
 @media(max-width:430px){.tb.fair span{display:none}}
 #shoeTxt{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.run{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;height:40px;padding:0 10px;border-radius:14px;background:#2a2219;box-shadow:inset 0 0 0 2px #5b4630;font-size:12px;line-height:1.15;color:#d8d2bf;text-align:left}
+.run b{font:15px var(--num);color:var(--gold);white-space:nowrap}
+.pus{position:absolute;left:10px;bottom:28px;z-index:3;display:flex;flex-direction:column-reverse;align-items:flex-start;gap:5px;max-width:42%}
+.pu{height:28px;padding:0 9px;border-radius:14px;font:13px var(--num);display:flex;align-items:center;gap:4px;box-shadow:0 2px 4px #0006;white-space:nowrap;width:max-content;flex:none}
+.pu.legacy{background:linear-gradient(#8a5cd6,#5a2fa3)}.pu.run{background:linear-gradient(#e2943a,#b0601a)}
+.pu i{font-style:normal;opacity:.85}
+.card.down.peek .back{display:none}.card.down.peek .face{display:block;opacity:.6;filter:saturate(.5)}
 </style>
 <header id="top">
-  <div class="bal" aria-label="Chip balance"><span class="coin"></span><b id="bal">0</b>
-    <button class="plus" id="free" aria-label="Free chips"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button></div>
+  <div class="bal" aria-label="Chip balance"><span class="coin"></span><b id="bal">0</b></div>
+  <button class="run" id="runBtn" aria-label="Run and power-ups"><b id="runTop">Run 1</b><span id="runSub">Min bet 10</span></button>
   <div class="shoe"><span id="shoeTxt">Shoe</span><div class="meter"><i id="meter"></i><u id="cutMark"></u></div></div>
   <button class="tb fair" id="fairBtn" aria-label="Fair play check"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span>Fair</span></button>
   <button class="tb" id="statBtn" aria-label="Stats and rules"><svg class="i" viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-7"/></svg></button>
@@ -76,9 +83,9 @@ background:radial-gradient(120% 80% at 50% 45%,#2a8443 0%,var(--felt) 40%,var(--
     <path id="a2" d="M 62 44 Q 200 104 338 44" fill="none"/>
     <path id="a3" d="M 44 62 Q 200 128 356 62" fill="none" stroke="#c9a24a" stroke-width="24" opacity=".85"/>
     <path d="M 44 62 Q 200 128 356 62" fill="none" stroke="#1d6533" stroke-width="20"/>
-    <text font-size="21"><textPath href="#a1" startOffset="50%" text-anchor="middle">BLACKJACK PAYS 3 TO 2</textPath></text>
-    <text font-size="11"><textPath href="#a2" startOffset="50%" text-anchor="middle">Dealer Must Hit on Soft 17</textPath></text>
-    <text font-size="13" dy="4.5"><textPath href="#a3" startOffset="50%" text-anchor="middle">INSURANCE PAYS 2 TO 1</textPath></text>
+    <text font-size="21"><textPath id="tp1" href="#a1" startOffset="50%" text-anchor="middle">BLACKJACK PAYS 3 TO 2</textPath></text>
+    <text font-size="11"><textPath id="tp2" href="#a2" startOffset="50%" text-anchor="middle">Dealer Must Hit on Soft 17</textPath></text>
+    <text font-size="13" dy="4.5"><textPath id="tp3" href="#a3" startOffset="50%" text-anchor="middle">INSURANCE PAYS 2 TO 1</textPath></text>
   </svg>
 
   <section class="area" id="playerArea" aria-label="Your hands">
@@ -87,6 +94,7 @@ background:radial-gradient(120% 80% at 50% 45%,#2a8443 0%,var(--felt) 40%,var(--
   </section>
 
   <button id="hint" aria-label="Hint: basic strategy"><svg class="i" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 00-4 10.5c.8.8 1 1.5 1 2.5h6c0-1 .2-1.7 1-2.5A6 6 0 0012 3z"/></svg></button>
+  <div class="pus" id="pus"></div>
   <div id="toast" role="status"></div>
   <div id="banner" aria-live="polite"><b></b><span></span></div>
 </main>
@@ -163,7 +171,7 @@ background:radial-gradient(circle,var(--c) 0 47%,#ffffffd9 48% 52%,transparent 5
 background:linear-gradient(var(--a),var(--b));box-shadow:inset 0 0 0 2px #fff3,0 0 0 2px #d9b56a,0 4px 0 2px #6b4a1a}
 .btn:active{transform:translateY(3px);box-shadow:inset 0 0 0 2px #fff3,0 0 0 2px #d9b56a,0 1px 0 2px #6b4a1a}
 .btn svg{width:26px;height:26px;fill:#fff;stroke:#0006;stroke-width:1}
-.btn.stand{--a:#b32d2a;--b:#7c1515}.btn.split{--a:#f2a83b;--b:#c9731a}.btn.double{--a:#3563d4;--b:#1c3c99}.btn.hit{--a:#63b544;--b:#2f7d22}
+.btn.stand{--a:#b32d2a;--b:#7c1515}.btn.surr{--a:#7d7d7d;--b:#4a4a4a}.btn.split{--a:#f2a83b;--b:#c9731a}.btn.double{--a:#3563d4;--b:#1c3c99}.btn.hit{--a:#63b544;--b:#2f7d22}
 .btn.deal{--a:#63b544;--b:#2f7d22;max-width:220px;flex:2}.btn.clear{--a:#6b6b6b;--b:#3d3d3d;flex:1}
 .btn.no{--a:#b32d2a;--b:#7c1515;max-width:180px}.btn.yes{--a:#3563d4;--b:#1c3c99;max-width:180px}
 .btn[hidden]{display:none}
@@ -177,6 +185,7 @@ background:linear-gradient(var(--a),var(--b));box-shadow:inset 0 0 0 2px #fff3,0
   </div>
   <div class="panel" id="actbar" hidden>
     <div class="row">
+      <button class="btn surr" data-a="surrender" hidden>🏳<br>Surrender</button>
       <button class="btn stand" data-a="stand"><svg viewBox="0 0 24 24"><path d="M7.5 12.5V6.2a1.4 1.4 0 012.8 0V11V4.4a1.4 1.4 0 012.8 0V11V5.4a1.4 1.4 0 012.8 0V12V8.4a1.4 1.4 0 012.8 0v6.4c0 3.9-2.8 6.9-6.8 6.9-2.6 0-4.3-1.2-5.6-3.2l-2.4-3.8a1.5 1.5 0 012.4-1.8z"/></svg>Stand</button>
       <button class="btn split" data-a="split"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="10" height="14" rx="1.6" transform="rotate(-12 7.5 13)"/><rect x="11" y="4.5" width="10" height="14" rx="1.6" transform="rotate(10 16 11.5)"/></svg>Split</button>
       <button class="btn double" data-a="double"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><text x="12" y="16" text-anchor="middle" font-size="10" font-family="Lilita One,sans-serif" fill="#1c3c99" stroke="none">x2</text></svg>Double</button>
@@ -211,6 +220,12 @@ background:linear-gradient(var(--a),var(--b));box-shadow:inset 0 0 0 2px #fff3,0
 .grid div{background:#1d251e;border-radius:12px;padding:10px;text-align:center}
 .grid b{display:block;font:24px var(--num);color:#fff}.grid span{font-size:12px;color:#a9b3a3}
 .muted{color:#8f998b!important}
+.picks{display:grid;gap:10px;margin-top:10px}
+.pick{display:block;width:100%;text-align:left;padding:14px 16px;border-radius:14px;background:#22301f;box-shadow:inset 0 0 0 2px #4f7a59}
+.pick:hover{box-shadow:inset 0 0 0 2px var(--gold)}
+.pick b{display:block;font:20px var(--num);color:#fff}.pick span{color:#d9d4c4;font-size:15px}.pick em{font-style:normal;font-size:13px;color:var(--gold)}
+.big{font:40px var(--num);color:var(--gold);text-align:center;margin:6px 0}
+.tagl{display:inline-block;font:13px var(--num);padding:1px 8px;border-radius:10px;margin-right:4px}.tagl.legacy{background:#5a2fa3}.tagl.run{background:#b0601a}
 </style>
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle"><div class="sh"><header><h2 id="shTitle"></h2><button class="x" id="shClose" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="sb" id="shBody"></div></div></div>
 
@@ -218,7 +233,32 @@ background:linear-gradient(var(--a),var(--b));box-shadow:inset 0 0 0 2px #fff3,0
 {
 const $=s=>document.querySelector(s);
 const RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'],SUITS=['♠','♥','♦','♣'];
-const DECKS=6,NC=DECKS*52,CUT=234,MIN=10,MAX=5000,KEY='fairbj.v1';
+const DECKS=6,NC=DECKS*52,CUT=234,KEY='bjrogue.v1',START=500;
+/* ---------- Roguelike rules ----------
+   A run starts with 500 chips. The minimum bet climbs every 10 hands. You FAIL when you can't afford the minimum bet.
+   Fail = pick a LEGACY power-up (kept across runs until 5 failed runs in a row don't beat your record).
+   Every 20 hands = pick a RUN power-up (lost when the run fails).
+   Power-ups change rules and payouts only. They never touch the shuffle, so every shoe stays verifiable. */
+const TIERS=[10,20,35,50,75,100,150,200,300,400,550,750,1000,1400,2000,2800,4000,5500,7500,10000];
+const PU={
+  bj2:{n:'Golden Blackjack',d:'Blackjack pays 2 to 1 instead of 3 to 2.',max:1},
+  xray:{n:'X-Ray Specs',d:"See the dealer's face-down card.",max:1},
+  surrender:{n:'White Flag',d:'Surrender a fresh hand to get half your bet back.',max:1},
+  charlie:{n:'Five-Card Charlie',d:'Five cards without busting wins automatically.',max:1},
+  shield:{n:'Bust Shield',d:'Your next 3 busts only cost half the bet.',max:3},
+  interest:{n:'Piggy Bank',d:'Earn 2% interest after every hand (up to 5x the minimum bet).',max:3},
+  comp:{n:'Comp Chips',d:'Every 5 hands the house gives you 2x the minimum bet.',max:3},
+  s17:{n:'Soft Dealer',d:'The dealer stands on soft 17, which is better for you.',max:1},
+  push:{n:'Push Bonus',d:'Ties pay you half your bet as a win.',max:1},
+  hot:{n:'Hot Streak',d:'Each win in a row pays 10% more, up to +50%.',max:2},
+  insur:{n:'Sure Thing',d:'Insurance pays 3 to 1 instead of 2 to 1.',max:1},
+  heat:{n:'Cool Table',d:'The minimum bet rises 5 hands later each time.',max:2},
+  revive:{n:'Second Chance',d:'The first time you would fail this run, get 4x the minimum bet instead.',max:1},
+  t21:{n:'Twenty-One Bonus',d:'Any 21 that isn\'t Blackjack pays 2 to 1.',max:1},
+  double:{n:'Double Anytime',d:'Double down on any hand, not just your first two cards.',max:1},
+  count:{n:'Card Counter',d:'Shows the Hi-Lo running count of the shoe.',max:1},
+  bank:{n:'Fat Wallet',d:'Start every run with 50% more chips.',max:3,legacyOnly:1},
+};
 const CHIPS=[{v:10,c:'#2459c9'},{v:20,c:'#1f8a3a'},{v:50,c:'#c8312b'},{v:100,c:'#222228'},{v:500,c:'#7a3cc4'}];
 const RM=matchMedia('(prefers-reduced-motion: reduce)').matches,T=RM?40:320;
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
@@ -249,12 +289,17 @@ function newSeed(){const b=new Uint8Array(32);crypto.getRandomValues(b);return A
 const cardName=id=>RANKS[id%13]+SUITS[Math.floor(id%52/13)];
 
 /* ---------- State ---------- */
-let S={bal:2500,bet:0,lastBet:50,stats:{hands:0,won:0,lost:0,push:0,bj:0,best:0,net:0,free:0},shoe:null,past:[],pending:0};
+let S={bal:START,bet:0,lastBet:10,stats:{hands:0,won:0,lost:0,push:0,bj:0,best:0,net:0,free:0},shoe:null,past:[],pending:0,
+  rog:{run:1,hands:0,peak:START,record:0,legacy:[],runPU:[],failStreak:0,shield:0,revived:false,streak:0,pick:null}};
+const G=()=>S.rog;
+const has=id=>G().legacy.filter(x=>x===id).length+G().runPU.filter(x=>x===id).length;
+const MIN=()=>{const step=10+5*has('heat'),t=Math.floor(G().hands/step);return t<TIERS.length?TIERS[t]:Math.round(TIERS[TIERS.length-1]*1.4**(t-TIERS.length+1)/100)*100};
+const MAX=()=>Math.max(5000,MIN()*50);
 let R={phase:'bet',dealer:[],hands:[],active:0,ins:0},busy=false;
 function save(){try{const sh=S.shoe;localStorage.setItem(KEY,JSON.stringify({...S,bet:0,shoe:{no:sh.no,seed:sh.seed,commit:sh.commit,pos:sh.pos,log:sh.log}}))}catch(e){}}
 function load(){let d=null;try{d=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
   if(!d||!d.shoe)return false;
-  Object.assign(S,{bal:d.bal|0,lastBet:d.lastBet||50,stats:Object.assign(S.stats,d.stats||{}),past:d.past||[],pending:d.pending|0});
+  Object.assign(S,{bal:d.bal|0,lastBet:d.lastBet||10,stats:Object.assign(S.stats,d.stats||{}),past:d.past||[],pending:d.pending|0,rog:Object.assign(S.rog,d.rog||{})});
   const sh=d.shoe;if(hex(sha256(sh.seed))!==sh.commit)return false;
   S.shoe={...sh,order:shuffleFrom(sh.seed)};
   if(S.pending>0){S.bal+=S.pending;const p=S.pending;S.pending=0;setTimeout(()=>toast(`Last hand was interrupted. Your ${fmt(p)} chips were returned; its cards stay burned.`),400)}
@@ -268,7 +313,8 @@ function draw(){const sh=S.shoe,id=sh.order[sh.pos++];sh.log.push(id);save();ret
 const val=id=>{const r=id%13;return r===0?1:r>=9?10:r+1};
 function total(cs){let t=0,a=false;for(const c of cs){if(c.down)continue;t+=val(c.id);if(c.id%13===0)a=true}const soft=a&&t+10<=21;return{t:soft?t+10:t,soft}}
 const isBJ=h=>h.cards.length===2&&!h.split&&total(h.cards).t===21;
-const canDouble=h=>h.cards.length===2&&S.bal>=h.bet&&!h.splitAces;
+const canDouble=h=>(h.cards.length===2||has('double'))&&!h.doubled&&S.bal>=h.bet&&!h.splitAces;
+const canSurrender=h=>has('surrender')&&h.cards.length===2&&!h.split&&R.hands.length===1;
 const canSplit=h=>h.cards.length===2&&val(h.cards[0].id)===val(h.cards[1].id)&&R.hands.length<4&&S.bal>=h.bet&&!h.splitAces;
 
 /* ---------- Cards on the table ---------- */
@@ -281,7 +327,7 @@ function faceHTML(id){const r=id%13,s=Math.floor(id%52/13),R_=RANKS[r],S_=SUITS[
   else if(r>=10)mid=`<span class="court"><b>${R_}</b><i>${S_}</i></span>`;
   else mid=`<span class="pips">${PIPS[r+1].map(([x,y])=>`<i class="${y>55?'f':''}" style="left:${x}%;top:${y}%">${S_}</i>`).join('')}</span>`;
   return `<div class="face${s===1||s===2?' red':''}"><span class="tl">${R_}<small>${S_}</small></span>${mid}<span class="br">${R_}<small>${S_}</small></span></div><div class="back"></div>`}
-function mkCard(id,down){const el=document.createElement('div');el.className='card'+(down?' down':'');el.innerHTML=faceHTML(id);el.setAttribute('role','img');el.setAttribute('aria-label',down?'Face-down card':cardName(id));return el}
+function mkCard(id,down){const el=document.createElement('div');el.className='card'+(down?' down':'')+(down&&has('xray')?' peek':'');el.innerHTML=faceHTML(id);el.setAttribute('role','img');el.setAttribute('aria-label',down?'Face-down card':cardName(id));return el}
 function flyIn(el){const a=$('#shoe').getBoundingClientRect(),b=el.getBoundingClientRect();
   el.style.setProperty('--fx',(a.left+a.width/2-b.left-b.width/2)+'px');el.style.setProperty('--fy',(a.top+a.height/2-b.top-b.height/2)+'px');
   el.classList.add('in');el.addEventListener('animationend',()=>el.classList.remove('in'),{once:true})}
@@ -304,7 +350,8 @@ function render(){
   $('#table').dataset.phase=R.phase;
   $('#bal').textContent=fmt(S.bal);
   const sh=S.shoe,left=NC-sh.pos;$('#meter').style.width=(left/NC*100)+'%';$('#cutMark').style.left=((NC-CUT)/NC*100)+'%';
-  $('#shoeTxt').textContent=`Shoe ${sh.no} · ${left} left`;
+  $('#shoeTxt').textContent=`Shoe ${sh.no} · ${left} left`+(has('count')?` · Count ${hiLo()>0?'+':''}${hiLo()}`:'');
+  renderRun();
   const ds=$('#dScore');ds.hidden=!R.dealer.length;
   if(R.dealer.length){const t=total(R.dealer).t,hid=R.dealer.some(c=>c.down);ds.textContent=hid?showTotal(R.dealer,true):(R.dealer.length===2&&t===21?'BJ':String(t));
     ds.className='bub down'+(t>21?' bust':'')+(!hid&&R.dealer.length===2&&t===21?' bj':'')}
@@ -320,10 +367,21 @@ function render(){
   for(const c of CHIPS.slice().reverse())while(rest>=c.v&&k<8){rest-=c.v;st.insertAdjacentHTML('beforeend',`<span class="chip" style="--c:${c.c};bottom:${k*5}px"></span>`);k++}
   const top=st.lastElementChild;if(top)top.textContent=short(S.bet);
   $('#betAmt').textContent=S.bet?fmt(S.bet):'Place a bet';
-  $('#chips').querySelectorAll('button').forEach(b=>b.disabled=+b.dataset.v>S.bal-S.bet||S.bet+ +b.dataset.v>MAX);
+  renderChips();$('#chips').querySelectorAll('button').forEach(b=>b.disabled=+b.dataset.v>S.bal-S.bet||S.bet+ +b.dataset.v>MAX());
   const h=R.hands[R.active];if(R.phase==='play'&&h){
-    $('[data-a=split]').hidden=!canSplit(h);$('[data-a=double]').hidden=!canDouble(h)}
+    $('[data-a=split]').hidden=!canSplit(h);$('[data-a=double]').hidden=!canDouble(h);$('[data-a=surrender]').hidden=!canSurrender(h)}
 }
+const ALLCHIPS=[{v:10,c:'#2459c9'},{v:25,c:'#1f8a3a'},{v:100,c:'#222228'},{v:500,c:'#7a3cc4'},{v:1000,c:'#c98a1a'},{v:5000,c:'#c8312b'},{v:25000,c:'#1a8a8a'},{v:100000,c:'#5a5a5a'}];
+let chipKey='';
+function renderChips(){const lo=ALLCHIPS.findIndex(c=>c.v*4>=MIN()),set=ALLCHIPS.slice(Math.max(0,Math.min(lo,ALLCHIPS.length-5)),Math.max(0,Math.min(lo,ALLCHIPS.length-5))+5),k=set.map(c=>c.v).join();
+  if(k===chipKey)return;chipKey=k;$('#chips').innerHTML=set.map(c=>`<button class="chip" data-v="${c.v}" style="--c:${c.c}" aria-label="Add ${c.v}">${short(c.v)}</button>`).join('')}
+function hiLo(){let n=0;const hidden=new Set(R.dealer.filter(c=>c.down).map(c=>c.id));let skip=hidden.size;
+  for(let i=S.shoe.log.length-1;i>=0;i--){const id=S.shoe.log[i];if(skip&&hidden.has(id)){skip--;continue}const v=val(id);n+=v>=2&&v<=6?1:v===10||v===1?-1:0}return n}
+function renderRun(){const g=G();
+  $('#tp1').textContent=has('bj2')?'BLACKJACK PAYS 2 TO 1':'BLACKJACK PAYS 3 TO 2';$('#tp2').textContent=has('s17')?'Dealer Stands on Soft 17':'Dealer Must Hit on Soft 17';$('#tp3').textContent=has('insur')?'INSURANCE PAYS 3 TO 1':'INSURANCE PAYS 2 TO 1';$('#runTop').textContent=`Run ${g.run} · Hand ${g.hands+1}`;$('#runSub').textContent=`Min bet ${fmt(MIN())} · Best ${fmt(g.record)}`;
+  const list=[...new Set(g.legacy)].map(id=>['legacy',id]).concat([...new Set(g.runPU)].map(id=>['run',id]));
+  $('#pus').innerHTML=list.map(([k,id])=>{const n=k==='legacy'?g.legacy.filter(x=>x===id).length:g.runPU.filter(x=>x===id).length;
+    return `<span class="pu ${k}" title="${PU[id].d}">${PU[id].n}${n>1?` <i>x${n}</i>`:''}${id==='shield'&&g.shield?` <i>(${g.shield})</i>`:''}</span>`}).join('')}
 function bar(which){for(const id of['betbar','actbar','insbar'])$('#'+id).hidden=id!==which}
 let tt;function toast(msg,ms=2600){const t=$('#toast');t.textContent=msg;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),ms)}
 function banner(big,sub,lose){const b=$('#banner');b.querySelector('b').textContent=big;b.querySelector('span').textContent=sub;b.className='on'+(lose?' lose':'');
@@ -332,8 +390,9 @@ function banner(big,sub,lose){const b=$('#banner');b.querySelector('b').textCont
 /* ---------- Game flow ---------- */
 async function deal(){
   if(busy||R.phase!=='bet')return;
-  if(S.bal<MIN){bonusSheet();return}
-  if(S.bet<MIN){toast(`Minimum bet is ${MIN}`);return}
+  if(G().pick){pickSheet();return}
+  if(S.bal<MIN()){failRun();return}
+  if(S.bet<MIN()){toast(`Minimum bet is ${fmt(MIN())}`);return}
   if(S.bet>S.bal){S.bet=S.bal-S.bal%10}
   busy=true;await clearTable();
   if(S.shoe.pos>=CUT){newShoe();toast(`Cut card reached. New shoe #${S.shoe.no} shuffled; the old seed is revealed in Fair.`);render();await sleep(RM?0:700)}
@@ -355,10 +414,11 @@ async function afterPeek(){
   R.phase='play';R.active=0;bar('actbar');render();busy=false}
 async function act(a){
   if(busy||R.phase!=='play')return;const h=R.hands[R.active];
-  if(a==='double'&&!canDouble(h)||a==='split'&&!canSplit(h))return;
+  if(a==='double'&&!canDouble(h)||a==='split'&&!canSplit(h)||a==='surrender'&&!canSurrender(h))return;
   busy=true;$('#hint').classList.remove('glow');document.querySelectorAll('.btn.glow').forEach(b=>b.classList.remove('glow'));
-  if(a==='hit'){await give(h);if(total(h.cards).t>=21)h.done=true}
+  if(a==='hit'){await give(h);if(total(h.cards).t>=21||(has('charlie')&&h.cards.length>=5))h.done=true}
   else if(a==='stand')h.done=true;
+  else if(a==='surrender'){h.surr=true;h.done=true}
   else if(a==='double'){S.bal-=h.bet;S.pending+=h.bet;h.bet*=2;h.doubled=true;save();render();await give(h);h.done=true}
   else if(a==='split'){S.bal-=h.bet;S.pending+=h.bet;save();
     const c=h.cards.pop(),nh=mkHand(h.bet),aces=c.id%13===0;h.split=nh.split=true;h.splitAces=nh.splitAces=aces;
@@ -371,26 +431,63 @@ async function advance(){
   render();
   if(R.active<R.hands.length){bar('actbar');render();busy=false;return}
   R.phase='dealer';bar('');render();await reveal();
-  if(R.hands.some(h=>total(h.cards).t<=21&&!isBJ(h)))
-    for(;;){const{t,soft}=total(R.dealer);if(t<17||(t===17&&soft))await give('d');else break}
+  if(R.hands.some(h=>total(h.cards).t<=21&&!isBJ(h)&&!h.surr&&!(has('charlie')&&h.cards.length>=5)))
+    for(;;){const{t,soft}=total(R.dealer);if(t<17||(t===17&&soft&&!has('s17')))await give('d');else break}
   finish()}
 function finish(){
-  const d=total(R.dealer).t,dBJ=R.dealer.length===2&&d===21;let back=0,net=0;const st=S.stats;
-  if(R.ins){if(dBJ){back+=R.ins*3;net+=R.ins*2}else net-=R.ins}
-  for(const h of R.hands){const t=total(h.cards).t,bj=isBJ(h);let r;
-    if(t>21)r='lose';else if(bj&&!dBJ)r='bj';else if(dBJ)r=bj?'push':'lose';else if(d>21||t>d)r='win';else if(t<d)r='lose';else r='push';
-    const pay=r==='bj'?h.bet*2.5:r==='win'?h.bet*2:r==='push'?h.bet:0;back+=pay;net+=pay-h.bet;h.res=r==='bj'?'bj':r;
-    h.label=r==='bj'?`Blackjack +${fmt(pay-h.bet)}`:r==='win'?`Win +${fmt(pay-h.bet)}`:r==='push'?'Push':t>21?'Bust':`−${fmt(h.bet)}`;
-    st.hands++;if(r==='bj'){st.bj++;st.won++}else if(r==='win')st.won++;else if(r==='lose')st.lost++;else st.push++}
+  const d=total(R.dealer).t,dBJ=R.dealer.length===2&&d===21;let back=0,net=0;const st=S.stats,g=G();
+  if(R.ins){if(dBJ){const m=has('insur')?4:3;back+=R.ins*m;net+=R.ins*(m-1)}else net-=R.ins}
+  for(const h of R.hands){const t=total(h.cards).t,bj=isBJ(h),charlie=has('charlie')&&h.cards.length>=5&&t<=21&&!bj;let r,pay;
+    if(h.surr)r='surr';else if(t>21)r='lose';else if(bj&&!dBJ)r='bj';else if(dBJ)r=bj?'push':'lose';else if(charlie||d>21||t>d)r='win';else if(t<d)r='lose';else r='push';
+    pay=r==='bj'?h.bet*(has('bj2')?3:2.5):r==='win'?h.bet*(t===21&&has('t21')?3:2):r==='push'?h.bet*(has('push')?1.5:1):r==='surr'?h.bet/2:0;
+    let shielded=false;if(r==='lose'&&t>21&&g.shield>0){g.shield--;pay=h.bet/2;shielded=true}
+    pay=Math.floor(pay);back+=pay;net+=pay-h.bet;h.res=r==='bj'?'bj':r==='surr'?'push':r;
+    h.label=r==='bj'?`Blackjack +${fmt(pay-h.bet)}`:r==='win'?`${charlie?'Charlie':'Win'} +${fmt(pay-h.bet)}`:r==='push'?(pay>h.bet?`Push +${fmt(pay-h.bet)}`:'Push'):r==='surr'?`Surrender −${fmt(h.bet-pay)}`:t>21?(shielded?`Bust (shield) −${fmt(h.bet-pay)}`:'Bust'):`−${fmt(h.bet)}`;
+    st.hands++;if(r==='bj'){st.bj++;st.won++}else if(r==='win')st.won++;else if(r==='lose'||r==='surr')st.lost++;else st.push++}
+  // hot streak: each win in a row pays more
+  if(net>0){g.streak++;if(has('hot')){const bonus=Math.floor(net*Math.min(.5,.1*g.streak*has('hot')));if(bonus>0){back+=bonus;net+=bonus;toast(`Hot streak x${g.streak}: +${fmt(bonus)}`)}}}else if(net<0)g.streak=0;
   S.bal+=back;S.pending=0;st.net+=net;if(net>st.best)st.best=net;
-  R.phase='bet';S.bet=Math.min(S.lastBet,S.bal-S.bal%10);if(S.bet<MIN)S.bet=0;save();bar('betbar');render();
+  // the run moves on: interest, comps, then the table heats up
+  g.hands++;
+  if(has('interest')){const i=Math.min(Math.floor(S.bal*.02*has('interest')),MIN()*5);if(i>0)S.bal+=i}
+  if(has('comp')&&g.hands%5===0){const c=MIN()*2*has('comp');S.bal+=c;toast(`Comp chips: +${fmt(c)}`)}
+  g.peak=Math.max(g.peak,S.bal);
+  const oldMin=TIERS[0],hot=g.hands%(10+5*has('heat'))===0;
+  R.phase='bet';S.bet=Math.min(Math.max(S.lastBet,MIN()),S.bal-S.bal%5);if(S.bet<MIN())S.bet=0;save();bar('betbar');render();
   const one=R.hands.length===1?R.hands[0]:null,sub=net>0?`+${fmt(net)} chips`:net<0?`−${fmt(-net)} chips`:'Bet returned';
   if(one&&one.res==='bj')banner('Blackjack!',sub);
+  else if(one&&one.surr)banner('Surrendered',sub,1);
   else if(one&&total(one.cards).t>21)banner('Bust',sub,1);
   else if(net>0)banner(d>21?'Dealer busts!':'You win!',sub);
   else if(net===0)banner('Push',sub,1);
   else banner(dBJ?'Dealer Blackjack':'Dealer wins',sub,1);
-  busy=false;if(S.bal<MIN)setTimeout(bonusSheet,1500)}
+  busy=false;
+  if(hot&&S.bal>=MIN())setTimeout(()=>toast(`The table heats up: minimum bet is now ${fmt(MIN())}`,3200),1900);
+  if(S.bal<MIN())setTimeout(failRun,1700);
+  else if(g.hands%20===0)setTimeout(()=>offerPick('run'),1700)}
+
+/* ---------- Power-up picks and failing ---------- */
+function options(kind){const g=G(),pool=Object.keys(PU).filter(id=>has(id)<PU[id].max&&(kind==='fail'||!PU[id].legacyOnly)),out=[];
+  while(out.length<3&&pool.length)out.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);return out}
+function offerPick(kind,msg){const g=G();g.pick={kind,opts:options(kind),msg:msg||''};if(!g.pick.opts.length){g.pick=null;return}save();pickSheet()}
+function pickSheet(){const g=G(),p=g.pick;if(!p)return;
+  openSheet(p.kind==='fail'?'Run over':`Hand ${g.hands}!`,`${p.msg}
+  <p>${p.kind==='fail'?'Pick a <b>legacy</b> power-up. You keep it for future runs, until 5 runs in a row fail without beating your record.':'Pick a <b>run</b> power-up. You keep it until this run fails.'}</p>
+  <div class="picks">${p.opts.map(id=>`<button class="pick" data-pick="${id}"><b>${PU[id].n}</b><span>${PU[id].d}</span>${has(id)?`<br><em>You have ${has(id)}. This stacks.</em>`:''}</button>`).join('')}</div>`);
+  locked=true;$('#shClose').hidden=true}
+function takePick(id){const g=G(),p=g.pick;if(!p||!p.opts.includes(id))return;
+  (p.kind==='fail'?g.legacy:g.runPU).push(id);if(id==='shield')g.shield+=3;
+  g.pick=null;locked=false;$('#shClose').hidden=false;closeSheet();
+  if(p.kind==='fail')startRun();else{save();render();toast(`${PU[id].n} is active`)}}
+function failRun(){const g=G();if(g.pick)return pickSheet();
+  if(has('revive')&&!g.revived){g.revived=true;S.bal+=MIN()*4;save();render();toast(`Second Chance! +${fmt(MIN()*4)} chips`,3000);return}
+  const rec=g.peak>g.record,old=g.record;if(rec){g.record=g.peak;g.failStreak=0}else g.failStreak++;
+  let lost='';if(!rec&&g.failStreak>=5&&g.legacy.length){lost=`<p class="bad">5 runs in a row without a new record: your legacy power-ups are gone.</p>`;g.legacy=[];g.failStreak=0}
+  const msg=`<div class="big">${fmt(g.peak)}</div><p style="text-align:center">most chips this run, in ${fmt(g.hands)} hands${rec?` · <span class="ok">New record!</span>`:` · record ${fmt(old)}`}</p>
+  ${lost}${!rec&&!lost?`<p class="muted">${5-g.failStreak} more run${5-g.failStreak===1?'':'s'} without a new record and you lose your legacy power-ups.</p>`:''}`;
+  g.runPU=[];offerPick('fail',msg);if(!g.pick)startRun()}
+function startRun(){const g=G();g.run++;g.hands=0;g.revived=false;g.streak=0;g.shield=3*g.legacy.filter(x=>x==='shield').length;
+  S.bal=Math.round(START*(1+.5*has('bank')));g.peak=S.bal;S.bet=MIN();S.lastBet=MIN();save();render();bar('betbar');toast(`Run ${g.run}: ${fmt(S.bal)} chips. Good luck!`)}
 
 /* ---------- Basic strategy (6 decks, dealer hits soft 17, double after split) ---------- */
 function advice(h){const u0=val(R.dealer[0].id),u=u0===1?11:u0,{t,soft}=total(h.cards);
@@ -403,7 +500,8 @@ function advice(h){const u0=val(R.dealer[0].id),u=u0===1?11:u0,{t,soft}=total(h.
 
 /* ---------- Sheets ---------- */
 function openSheet(title,html){$('#shTitle').textContent=title;$('#shBody').innerHTML=html;$('#sheet').classList.add('on');$('#shBody').scrollTop=0;$('#shClose').focus()}
-function closeSheet(){$('#sheet').classList.remove('on')}
+let locked=false;
+function closeSheet(){if(locked)return;$('#sheet').classList.remove('on')}
 function fairSheet(){const sh=S.shoe;
   openSheet('Fair play check',`
   <p>Nobody, not even this app, can pick the cards. Each shoe of ${DECKS} decks is shuffled from a secret 256-bit random seed made by your device's secure random generator.</p>
@@ -425,20 +523,27 @@ function fairSheet(){const sh=S.shoe;
   <li>Cards are dealt strictly in that order. The dealer follows fixed rules and never sees your choices.</li></ol>
   <h3>The honest part</h3>
   <p>A fair deal doesn't mean you'll always win. Blackjack's normal rules give the dealer a small edge of about 0.6% when you play perfect basic strategy (tap the light bulb for it). Nothing in this app adds to that edge.</p>`)}
-function statSheet(){const s=S.stats,wr=s.hands?Math.round(s.won/s.hands*100):0;
-  openSheet('Stats & rules',`
-  <div class="grid"><div><b>${fmt(s.hands)}</b><span>Hands</span></div><div><b>${wr}%</b><span>Won</span></div><div><b>${fmt(s.bj)}</b><span>Blackjacks</span></div>
-  <div><b>${fmt(s.won)}</b><span>Wins</span></div><div><b>${fmt(s.lost)}</b><span>Losses</span></div><div><b>${fmt(s.push)}</b><span>Pushes</span></div>
-  <div><b>${s.net>=0?'+':'−'}${fmt(Math.abs(s.net))}</b><span>Net chips</span></div><div><b>+${fmt(s.best)}</b><span>Best hand</span></div><div><b>${fmt(s.free)}</b><span>Free chips</span></div></div>
+function statSheet(){const s=S.stats,g=G(),wr=s.hands?Math.round(s.won/s.hands*100):0;
+  const lst=(arr,k)=>[...new Set(arr)].map(id=>`<li><span class="tagl ${k}">${k==='legacy'?'Legacy':'Run'}</span><b>${PU[id].n}</b>${arr.filter(x=>x===id).length>1?' x'+arr.filter(x=>x===id).length:''}: ${PU[id].d}</li>`).join('');
+  openSheet('Run & power-ups',`
+  <div class="grid"><div><b>${fmt(g.run)}</b><span>Run</span></div><div><b>${fmt(g.hands)}</b><span>Hands this run</span></div><div><b>${fmt(MIN())}</b><span>Minimum bet</span></div>
+  <div><b>${fmt(g.peak)}</b><span>Peak this run</span></div><div><b>${fmt(g.record)}</b><span>Record</span></div><div><b>${g.failStreak}/5</b><span>Fails since record</span></div></div>
+  <h3>Your power-ups</h3>${g.legacy.length||g.runPU.length?`<ul>${lst(g.legacy,'legacy')}${lst(g.runPU,'run')}</ul>`:'<p class="muted">None yet.</p>'}
+  <h3>How a run works</h3>
+  <ul><li>Every run starts with ${fmt(START)} chips. Your score is the most chips you had at once.</li>
+  <li>The minimum bet climbs every ${10+5*has('heat')} hands: ${TIERS.slice(0,7).map(fmt).join(', ')}, and on up.</li>
+  <li><b>Failing</b> means you can't afford the minimum bet. The run ends.</li>
+  <li>When you fail, you pick a <b>legacy</b> power-up. You keep those until 5 runs in a row fail without beating your record.</li>
+  <li>Every 20 hands you pick a <b>run</b> power-up. You lose those when the run fails.</li>
+  <li>Power-ups change rules and payouts, never the cards. Every shoe is still shuffled from a sealed seed you can check in Fair.</li></ul>
+  <h3>All-time stats</h3>
+  <div class="grid"><div><b>${fmt(s.hands)}</b><span>Hands</span></div><div><b>${wr}%</b><span>Won</span></div><div><b>${fmt(s.bj)}</b><span>Blackjacks</span></div></div>
   <h3>Table rules</h3>
   <ul><li>${DECKS} decks, shuffled at 75% penetration.</li><li>Blackjack pays 3 to 2. Insurance pays 2 to 1.</li><li>Dealer hits soft 17 and checks for Blackjack with an Ace or 10 showing.</li>
-  <li>Double on any first two cards, including after a split.</li><li>Split any two cards of the same value, up to 4 hands. Split Aces get one card each.</li>
-  <li>Bets: ${MIN} to ${fmt(MAX)} chips. Chips are play money only and can't be bought or cashed out.</li></ul>
+  <li>Double on any first two cards, including after a split. Split up to 4 hands; split Aces get one card each.</li>
+  <li>Chips are play money only and can't be bought or cashed out.</li></ul>
   <h3>Controls</h3><p>Keyboard: H hit, S stand, D double, P split, Enter deal.</p>
-  <button class="sbtn" id="reset">Reset chips and stats</button>`)}
-function bonusSheet(){if(R.phase!=='bet')return;
-  openSheet('Out of chips?',`<p>Chips here are just for fun. They can never be bought or cashed out, so here are some more on the house.</p><button class="sbtn big" id="claim">Get 1,000 free chips</button>`)}
-function claim(){if(S.bal>=500||R.phase!=='bet')return closeSheet();S.bal+=1000;S.stats.free+=1000;if(!S.bet)S.bet=Math.min(S.lastBet,S.bal-S.bal%10);save();render();closeSheet();toast('+1,000 free chips')}
+  <button class="sbtn" id="reset">Erase everything (record, runs and power-ups)</button>`)}
 function verify(no){const p=S.past.find(x=>x.no===no),out=$('#v'+no);if(!p)return;
   const okHash=hex(sha256(p.seed))===p.commit,ord=shuffleFrom(p.seed),okCards=p.log.every((id,i)=>ord[i]===id);
   out.className=okHash&&okCards?'ok':'bad';
@@ -448,24 +553,24 @@ function verify(no){const p=S.past.find(x=>x.no===no),out=$('#v'+no);if(!p)retur
 /* ---------- Wiring ---------- */
 $('#chips').innerHTML=CHIPS.map(c=>`<button class="chip" data-v="${c.v}" style="--c:${c.c}" aria-label="Add ${c.v}">${c.v}</button>`).join('');
 $('#chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||R.phase!=='bet'||busy)return;const v=+b.dataset.v;
-  if(S.bet+v>S.bal)return toast('Not enough chips');if(S.bet+v>MAX)return toast(`Max bet is ${fmt(MAX)}`);S.bet+=v;render()});
+  if(S.bet+v>S.bal)return toast('Not enough chips');if(S.bet+v>MAX())return toast(`Max bet is ${fmt(MAX())}`);S.bet+=v;render()});
 $('#clear').onclick=()=>{if(R.phase==='bet'&&!busy){S.bet=0;render()}};
 $('#deal').onclick=deal;
 $('#actbar').addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)act(b.dataset.a)});
 $('#insYes').onclick=()=>insurance(true);$('#insNo').onclick=()=>insurance(false);
 $('#hint').onclick=()=>{if(R.phase!=='play'||busy)return;const a=advice(R.hands[R.active]),b=$(`[data-a=${a}]`);
   toast(`Basic strategy says: ${a[0].toUpperCase()+a.slice(1)}`);b.classList.remove('glow');void b.offsetWidth;b.classList.add('glow')};
-$('#free').onclick=()=>{if(R.phase!=='bet'||busy)return toast('Finish this hand first');if(S.bal<500)bonusSheet();else toast('Free chips are available when you have under 500.')};
+$('#runBtn').onclick=()=>G().pick?pickSheet():statSheet();
 $('#fairBtn').onclick=fairSheet;$('#statBtn').onclick=statSheet;$('#shClose').onclick=closeSheet;
 $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')return closeSheet();
   const v=e.target.closest('[data-v]');if(v&&$('#shBody').contains(v))return verify(+v.dataset.v);
   if(e.target.id==='endShoe'&&R.phase==='bet'&&!busy){newShoe();render();fairSheet();toast(`Shoe #${S.shoe.no} shuffled. Scroll down to verify the old one.`)}
-  if(e.target.id==='claim')claim();
-  if(e.target.id==='reset'){if(e.target.dataset.sure){S.bal=2500;S.bet=50;S.lastBet=50;S.stats={hands:0,won:0,lost:0,push:0,bj:0,best:0,net:0,free:0};save();render();statSheet();toast('Reset to 2,500 chips')}
+  const pk=e.target.closest('[data-pick]');if(pk)return takePick(pk.dataset.pick);
+  if(e.target.id==='reset'){if(e.target.dataset.sure){S.stats={hands:0,won:0,lost:0,push:0,bj:0,best:0,net:0,free:0};S.rog={run:0,hands:0,peak:START,record:0,legacy:[],runPU:[],failStreak:0,shield:0,revived:false,streak:0,pick:null};startRun();statSheet();toast('Everything erased. Run 1!')}
     else{e.target.dataset.sure=1;e.target.textContent='Tap again to confirm reset'}}});
 addEventListener('keydown',e=>{if($('#sheet').classList.contains('on')){if(e.key==='Escape')closeSheet();return}
-  const k=e.key.toLowerCase();if(k==='enter'&&e.target.closest('button'))return;if(k==='enter'&&R.phase==='bet')deal();
-  else if(R.phase==='play'){const m={h:'hit',s:'stand',d:'double',p:'split'}[k];if(m)act(m)}
+  const k=e.key.toLowerCase();if(k==='enter'&&e.target.closest('button'))return;if(G().pick)return;if(k==='enter'&&R.phase==='bet')deal();
+  else if(R.phase==='play'){const m={h:'hit',s:'stand',d:'double',p:'split',r:'surrender'}[k];if(m)act(m)}
   else if(R.phase==='ins'){if(k==='y')insurance(true);if(k==='n')insurance(false)}});
 
 /* Home-screen icon, drawn on the fly */
@@ -477,9 +582,10 @@ try{const c=document.createElement('canvas');c.width=c.height=180;const g=c.getC
   g.fillStyle='#f0c95a';g.font='bold 26px sans-serif';g.textAlign='center';g.fillText('FAIR 21',90,166);
   const l=document.createElement('link');l.rel='apple-touch-icon';l.href=c.toDataURL('image/png');document.head.append(l)}catch(e){}
 
-if(!load())newShoe();
-S.bet=Math.min(S.lastBet,S.bal-S.bal%10);if(S.bet<MIN)S.bet=0;
+if(!load()){newShoe();G().run=0;startRun()}
+S.bet=Math.min(Math.max(S.lastBet,MIN()),S.bal-S.bal%5);if(S.bet<MIN())S.bet=0;
 render();bar('betbar');
+if(G().pick)setTimeout(pickSheet,300);else if(S.bal<MIN())setTimeout(failRun,300);
 }
 </script>
 </body>
