@@ -1,0 +1,433 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Fair Poker</title>
+<meta name="claude:search" content="A free-to-play Texas Hold'em poker game against computer players on a green felt table with play-money chips. Provably fair: the game locks in a secret seed fingerprint before you add your own seed, every shuffle mixes both, and revealed seeds let you re-check every card dealt. Fold, call, raise and all-in with real side-pot rules. Also called no-limit hold'em, a casino card game.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700&family=Lilita+One&family=Nunito:wght@400;700;800&display=swap">
+<style>
+/* VOICE: a calm, honest card room; the fairness proof is a feature you can open, not fine print.
+   IDEA: a green felt hold'em table where the shuffle is sealed in a glass box you can open after.
+   PICTURE: the oval table with seats around it and the board in the middle.
+   COLOUR and TYPE: felt green, wood rim, gold accents, red/blue chips; Lilita One numbers, Nunito text, Cinzel table print.
+   LAYOUT: top bar (chips, seal, menus), table fills the screen, action bar at the bottom. */
+:root{color-scheme:dark;--bg:#0b0f0c;--ink:#f4f1e6;--felt:#1f6e36;--felt2:#12471f;--gold:#f0c95a;--dim:#cfc7b0;--cw:clamp(34px,min(8vw,9vh),62px);--num:'Lilita One',system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Nunito,system-ui,sans-serif;overflow:hidden;display:flex;flex-direction:column;height:100dvh;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible,input:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+#top{display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) calc(env(safe-area-inset-right) + 12px) 8px calc(env(safe-area-inset-left) + 12px);background:linear-gradient(#17120c,#0b0f0c)}
+.bal{display:flex;align-items:center;gap:6px;height:40px;padding:0 12px 0 6px;border-radius:22px;background:linear-gradient(#4a2f17,#2b1a0b);box-shadow:inset 0 0 0 2px #8a6332}
+.bal b{font:20px var(--num);min-width:56px;text-align:center}
+.coin{width:24px;height:24px;border-radius:50%;background:radial-gradient(circle,#f6d873 0 45%,#b8872a 47% 55%,#f6d873 57%)}
+.seal{flex:1;display:flex;flex-direction:column;font-size:12px;line-height:1.2;color:#b9d8b9;overflow:hidden}
+.seal code{font:12px ui-monospace,Menlo,monospace;color:#9fe8a0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tb{display:flex;align-items:center;gap:5px;height:40px;min-width:44px;justify-content:center;padding:0 12px;border-radius:22px;background:#2a2219;box-shadow:inset 0 0 0 2px #5b4630;font-weight:800;font-size:14px}
+.tb.fair{color:#9fe8a0}.tb[aria-pressed=true]{background:#3a5a2a}
+@media(max-width:460px){.seal span{display:none}.tb{padding:0 9px}}
+</style>
+<header id="top">
+  <div class="bal" aria-label="Your chips"><span class="coin"></span><b id="bal">0</b></div>
+  <div class="seal"><span>Sealed seed fingerprint</span><code id="seal">…</code></div>
+  <button class="tb" id="oddsBtn" aria-pressed="false" title="Show your chance to win">Odds</button>
+  <button class="tb fair" id="fairBtn">✔ Fair</button>
+  <button class="tb" id="menuBtn" aria-label="Table settings">☰</button>
+</header>
+
+<style>
+#table{position:relative;flex:1;margin:6px max(8px,env(safe-area-inset-right)) 6px max(8px,env(safe-area-inset-left));border-radius:50%/42%;
+background:radial-gradient(110% 90% at 50% 45%,#2a8443 0%,var(--felt) 45%,var(--felt2) 100%);box-shadow:inset 0 0 50px #0008,0 0 0 12px #6b3f1b,0 0 0 15px #3f230d,0 10px 30px #000}
+#table::before{content:"";position:absolute;inset:0;border-radius:inherit;opacity:.16;pointer-events:none;background:repeating-radial-gradient(circle at 30% 20%,#000 0 1px,transparent 1px 3px)}
+.mid{position:absolute;left:50%;top:47%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:6px;width:min(76%,420px)}
+.print{font:clamp(11px,2vw,15px) Cinzel,Georgia,serif;color:#e9efe0aa;letter-spacing:.06em;white-space:nowrap}
+.board{display:flex;gap:5px;justify-content:center;min-height:calc(var(--cw)*1.4)}
+.slot{width:var(--cw);aspect-ratio:5/7;border-radius:6px;box-shadow:inset 0 0 0 2px #ffffff22}
+.pot{font:clamp(16px,3vw,22px) var(--num);background:#0007;border-radius:16px;padding:2px 14px}
+.say{font-size:14px;font-weight:700;color:#fff;min-height:20px;text-align:center;text-shadow:0 1px 3px #000}
+.seat{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:3px;width:clamp(86px,18vw,150px)}
+.seat .cards{display:flex;justify-content:center;height:calc(var(--cw)*1.4)}
+.seat .cards .card+.card{margin-left:calc(var(--cw)*-.35)}.seat.me .cards{gap:4px}.seat.me .cards .card+.card{margin-left:0}.seat.me .card{--cw:clamp(40px,min(9.5vw,10.5vh),72px)}
+.plate{width:100%;background:#0b1a10e6;border-radius:12px;padding:3px 8px;text-align:center;box-shadow:inset 0 0 0 2px #ffffff1c;line-height:1.15}
+.plate b{display:block;font-size:13px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plate span{font:16px var(--num);color:var(--gold)}
+.seat.turn .plate{box-shadow:inset 0 0 0 2px var(--gold),0 0 14px #f0c95a88}
+.seat.folded{opacity:.45}.seat.win .plate{background:#5a4210;box-shadow:inset 0 0 0 2px var(--gold)}
+.act{font-size:12px;font-weight:800;color:#fff;background:#0009;border-radius:10px;padding:1px 8px;min-height:18px;white-space:nowrap}
+.act:empty{visibility:hidden}
+.bet{position:absolute;font:14px var(--num);display:flex;align-items:center;gap:3px;white-space:nowrap}
+.bet::before{content:"";width:16px;height:16px;border-radius:50%;background:radial-gradient(circle,#c8312b 0 45%,#fff 47% 55%,#c8312b 57%)}
+.dbtn{position:absolute;width:24px;height:24px;border-radius:50%;background:#fff;color:#111;font:13px var(--num);display:grid;place-items:center;box-shadow:0 2px 3px #0008}
+.hn{font-size:12px;color:#ffe27a;font-weight:800;min-height:16px;white-space:nowrap}
+.card{position:relative;width:var(--cw);aspect-ratio:5/7;border-radius:calc(var(--cw)*.1);background:linear-gradient(#fff,#f1eee6);color:#16161a;box-shadow:-1px 2px 5px #0007;flex:none}.card.new{animation:cin .3s ease-out}
+.card.red{color:#d4232f}
+.card .r{position:absolute;top:4%;left:7%;font:700 calc(var(--cw)*.32)/1 Georgia,serif;letter-spacing:-.05em}
+.card .s{position:absolute;top:36%;left:7%;font:calc(var(--cw)*.28)/1 Georgia,serif}
+.card .big{position:absolute;right:8%;bottom:6%;font:calc(var(--cw)*.5)/1 Georgia,serif}
+.card.back{background:repeating-linear-gradient(45deg,#ffffff22 0 2px,transparent 2px 7px),radial-gradient(circle,#4c6be0 0 22%,#2b47a8 23%);box-shadow:inset 0 0 0 3px #fff,-1px 2px 5px #0007}
+.card.hi{box-shadow:0 0 0 3px var(--gold),0 0 12px #f0c95a}
+@keyframes cin{from{transform:translateY(-14px);opacity:0}}
+#banner{position:absolute;left:50%;top:24%;transform:translate(-50%,-50%) scale(.9);opacity:0;transition:.3s;pointer-events:none;text-align:center;z-index:5}
+#banner.on{opacity:1;transform:translate(-50%,-50%)}
+#banner b{display:block;font:clamp(30px,7vw,54px)/1 var(--num);background:linear-gradient(#fff6c8,#f0c95a 50%,#b9831f);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #3d2a0a)}
+#banner span{font:18px var(--num);color:#fff;text-shadow:0 2px 5px #000}
+#odds{position:absolute;right:4%;bottom:8%;font:15px var(--num);background:#0009;border-radius:12px;padding:4px 10px;color:#9fe8a0}
+</style>
+<main id="table">
+  <div class="mid"><div class="print">TEXAS HOLD'EM · NO RAKE · PROVABLY FAIR</div><div class="board" id="board"></div><div class="pot" id="pot">Pot 0</div><div class="say" id="say"></div></div>
+  <div id="seats"></div>
+  <div id="banner"><b></b><span></span></div>
+  <div id="odds" hidden></div>
+</main>
+
+<style>
+#bar{padding:10px calc(env(safe-area-inset-right) + 10px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 10px);min-height:118px;display:flex;flex-direction:column;justify-content:center;gap:8px}
+.row{display:flex;justify-content:center;gap:8px;max-width:620px;width:100%;margin:0 auto;flex-wrap:wrap}
+.btn{flex:1;min-width:92px;max-width:190px;min-height:54px;border-radius:12px;color:#fff;font:19px var(--num);text-shadow:0 2px 0 #0007;background:linear-gradient(var(--a),var(--b));box-shadow:inset 0 0 0 2px #fff3,0 0 0 2px #d9b56a,0 4px 0 2px #6b4a1a}
+.btn:active{transform:translateY(3px)}
+.btn.fold{--a:#b32d2a;--b:#7c1515}.btn.call{--a:#3563d4;--b:#1c3c99}.btn.raise{--a:#63b544;--b:#2f7d22}.btn.deal{--a:#63b544;--b:#2f7d22;max-width:300px}
+.btn[hidden]{display:none}
+.pre{min-height:40px;padding:0 12px;border-radius:10px;background:#2a2219;box-shadow:inset 0 0 0 2px #5b4630;font-weight:800;font-size:14px}
+input[type=range]{flex:1;min-width:140px;accent-color:var(--gold);height:40px}
+.hint{text-align:center;font-size:13px;color:var(--dim)}
+.panel[hidden]{display:none}.panel{display:flex;flex-direction:column;gap:8px}
+</style>
+<footer id="bar">
+  <div class="panel" id="pDeal"><div class="row"><button class="btn deal" id="deal">Deal next hand</button></div><div class="hint" id="dealHint">Blinds 10 / 20 · everyone starts with 2,000 play chips</div></div>
+  <div class="panel" id="pAct" hidden>
+    <div class="row" id="raiseRow"><button class="pre" data-p="min">Min</button><button class="pre" data-p="half">½ Pot</button><button class="pre" data-p="pot">Pot</button><button class="pre" data-p="all">All-in</button><input type="range" id="amt" aria-label="Raise amount"></div>
+    <div class="row"><button class="btn fold" id="bFold">Fold</button><button class="btn call" id="bCall">Check</button><button class="btn raise" id="bRaise">Raise</button></div>
+  </div>
+  <div class="panel" id="pWait" hidden><div class="hint" id="waitTxt">Waiting…</div></div>
+</footer>
+
+<style>
+#sheet{position:fixed;inset:0;z-index:20;display:none;background:#000a;align-items:flex-end;justify-content:center}
+#sheet.on{display:flex}
+.sh{width:100%;max-width:680px;max-height:90dvh;display:flex;flex-direction:column;background:#141a15;border-radius:22px 22px 0 0;box-shadow:0 -10px 30px #000;padding-bottom:env(safe-area-inset-bottom)}
+.sh header{display:flex;align-items:center;justify-content:space-between;padding:16px 18px 8px}
+.sh h2{margin:0;font:26px/1.1 var(--num);color:var(--gold)}
+.x{width:44px;height:44px;border-radius:50%;background:#253026;font-size:22px}
+.sb{overflow-y:auto;padding:4px 18px 24px;user-select:text;-webkit-user-select:text}
+.sb h3{margin:18px 0 6px;font:19px var(--num)}
+.sb p,.sb li{color:#d9d4c4;font-size:15px;margin:6px 0}
+.sb code{display:block;font:12px/1.45 ui-monospace,Menlo,monospace;color:#b8f0b8;background:#0b100c;border-radius:8px;padding:8px 10px;overflow-wrap:anywhere;margin:4px 0 8px}
+.lab{display:block;font-size:13px;color:#a9b3a3}
+.sb input[type=text]{width:100%;font:16px ui-monospace,Menlo,monospace;color:#fff;background:#0b100c;border:2px solid #2f4a35;border-radius:10px;padding:10px}
+.sbtn{min-height:44px;padding:0 16px;border-radius:12px;background:#2b4a33;font-weight:800;box-shadow:inset 0 0 0 2px #4f7a59;margin:4px 6px 4px 0}
+.sbtn[disabled]{opacity:.4;cursor:not-allowed}
+.ok{color:#9fe8a0!important;font-weight:800}.bad{color:#ff9a8f!important;font-weight:800}
+.past{border-top:1px solid #2c362d;padding:10px 0}
+.hands{font:12px/1.5 ui-monospace,Menlo,monospace;color:#cfe3c4;max-height:220px;overflow:auto;background:#0b100c;border-radius:8px;padding:8px 10px}
+.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.grid div{background:#1d251e;border-radius:12px;padding:10px;text-align:center}.grid b{display:block;font:22px var(--num)}.grid span{font-size:12px;color:#a9b3a3}
+</style>
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle"><div class="sh"><header><h2 id="shTitle"></h2><button class="x" id="shClose" aria-label="Close">×</button></header><div class="sb" id="shBody"></div></div></div>
+
+<script>
+{
+const $ = (s) => document.querySelector(s);
+const SB = 10, BB = 20, START = 2000, KEY = 'fairpoker.v1', SERIES_MAX = 50;
+const RANK = '23456789TJQKA', SUITS = ['♠', '♥', '♦', '♣'];
+const sleep = (ms) => new Promise((r) => setTimeout(r, matchMedia('(prefers-reduced-motion: reduce)').matches ? Math.min(ms, 60) : ms));
+const fmt = (n) => Math.round(n).toLocaleString('en-US');
+const cardName = (id) => (RANK[id % 13] === 'T' ? '10' : RANK[id % 13]) + SUITS[Math.floor(id / 13)];
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+/* ================= Provably fair shuffle =================
+   appSeed: 32 random bytes from crypto.getRandomValues, locked in (its SHA-256 shown) BEFORE the hand.
+   clientSeed: yours. Type anything. nonce: the hand number in this series.
+   Each hand's deck = Fisher–Yates driven by SHA-256("appSeed:clientSeed:nonce:k"), with rejection sampling (no modulo bias). */
+const enc = new TextEncoder();
+async function sha256hex(str) { const b = new Uint8Array(await crypto.subtle.digest('SHA-256', enc.encode(str))); return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(''); }
+async function words(str) { const v = new DataView(await crypto.subtle.digest('SHA-256', enc.encode(str))); return Array.from({ length: 8 }, (_, i) => v.getUint32(i * 4)); }
+async function deckFor(appSeed, clientSeed, nonce) {
+  const base = `${appSeed}:${clientSeed}:${nonce}`; let k = 0, buf = [];
+  const next = async () => { if (!buf.length) buf = await words(base + ':' + (k++)); return buf.shift(); };
+  const d = Array.from({ length: 52 }, (_, i) => i);
+  for (let i = 51; i > 0; i--) { const n = i + 1, lim = Math.floor(4294967296 / n) * n; let u; do u = await next(); while (u >= lim); const j = u % n; [d[i], d[j]] = [d[j], d[i]]; }
+  return d;
+}
+const rand32 = () => { const b = new Uint8Array(32); crypto.getRandomValues(b); return Array.from(b, (x) => x.toString(16).padStart(2, '0')).join(''); };
+
+/* ================= Hand ranking ================= */
+const CATS = ['High card', 'Pair', 'Two pair', 'Three of a kind', 'Straight', 'Flush', 'Full house', 'Four of a kind', 'Straight flush'];
+function rank5(c) { // higher number = better hand
+  const r = c.map((x) => x % 13).sort((a, b) => b - a), fl = c.every((x) => Math.floor(x / 13) === Math.floor(c[0] / 13));
+  const cnt = {}; for (const x of r) cnt[x] = (cnt[x] || 0) + 1;
+  const g = Object.entries(cnt).map(([k, v]) => [v, +k]).sort((a, b) => b[0] - a[0] || b[1] - a[1]);
+  const u = [...new Set(r)]; let st = -1;
+  if (u.length === 5) { if (u[0] - u[4] === 4) st = u[0]; else if (u[0] === 12 && u[1] === 3) st = 3; }
+  let cat, kick;
+  if (st >= 0 && fl) { cat = 8; kick = [st]; } else if (g[0][0] === 4) { cat = 7; kick = [g[0][1], g[1][1]]; }
+  else if (g[0][0] === 3 && g[1][0] === 2) { cat = 6; kick = [g[0][1], g[1][1]]; } else if (fl) { cat = 5; kick = r; }
+  else if (st >= 0) { cat = 4; kick = [st]; } else if (g[0][0] === 3) { cat = 3; kick = g.map((x) => x[1]); }
+  else if (g[0][0] === 2 && g[1][0] === 2) { cat = 2; kick = g.map((x) => x[1]); } else if (g[0][0] === 2) { cat = 1; kick = g.map((x) => x[1]); } else { cat = 0; kick = r; }
+  let s = cat; for (let i = 0; i < 5; i++) s = s * 13 + (kick[i] || 0); return s;
+}
+function best(cards) { let b = -1, bc = null; const n = cards.length;
+  for (let a = 0; a < n; a++) for (let e = a + 1; e < n; e++) { const five = cards.filter((_, i) => i !== a && i !== e); if (n === 7) { const s = rank5(five); if (s > b) { b = s; bc = five; } } }
+  if (n === 5) return { score: rank5(cards), cards }; if (n === 6) { for (let a = 0; a < 6; a++) { const five = cards.filter((_, i) => i !== a), s = rank5(five); if (s > b) { b = s; bc = five; } } }
+  return { score: b, cards: bc }; }
+const catOf = (score) => CATS[Math.floor(score / 13 ** 5)];
+// chance to win, from ONE player's point of view: only their cards and the board are known, everything else is random
+function equity(hole, board, opps, sims) {
+  const seen = new Set([...hole, ...board]), rest = []; for (let i = 0; i < 52; i++) if (!seen.has(i)) rest.push(i);
+  let win = 0;
+  for (let s = 0; s < sims; s++) {
+    const pool = rest.slice(); const take = () => pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+    const b = board.slice(); while (b.length < 5) b.push(take());
+    const me = best([...hole, ...b]).score; let top = 0, tie = 1, beat = false;
+    for (let o = 0; o < opps; o++) { const sc = best([take(), take(), ...b]).score; if (sc > me) { beat = true; break; } if (sc === me) tie++; }
+    if (!beat) win += 1 / tie;
+  }
+  return win / sims;
+}
+
+/* ================= State ================= */
+const NAMES = ['Rook', 'Mabel', 'Dex', 'Juno', 'Pip', 'Vera', 'Hank', 'Lulu', 'Ozzie', 'Tess', 'Milo', 'Gus'];
+const mkBot = (taken) => { const name = NAMES.filter((n) => !taken.includes(n))[Math.floor(Math.random() * 6)] || 'Bot'; return { name, stack: START, bot: true, loose: Math.random(), aggro: Math.random() }; };
+let G = { bots: 4, players: [{ name: 'You', stack: START, bot: false }], button: 0, nonce: 0, clientSeed: rand32().slice(0, 16), past: [], stats: { hands: 0, won: 0, biggest: 0, free: 0 } };
+try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Array.isArray(s.players)) G = Object.assign(G, s); } catch (e) {}
+let SER = null; // current sealed series: { appSeed, commit, hands: [] } (appSeed lives only in memory until revealed)
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} };
+function fillSeats() { while (G.players.length - 1 < G.bots) G.players.push(mkBot(G.players.map((p) => p.name))); G.players = G.players.slice(0, G.bots + 1); G.button %= G.players.length; }
+fillSeats();
+async function newSeries() { const appSeed = rand32(); SER = { appSeed, commit: await sha256hex(appSeed), hands: [], started: G.nonce + 1 }; render(); }
+function endSeries() { if (!SER || !SER.hands.length) return; G.past = [...G.past, { appSeed: SER.appSeed, commit: SER.commit, hands: SER.hands }].slice(-6); SER = null; save(); }
+addEventListener('pagehide', () => { if (!H && SER && SER.hands.length) { endSeries(); newSeries(); } });
+
+/* ================= A hand ================= */
+let H = null, busy = false, waitFn = null;
+const inHand = (p) => p.dealt && !p.folded;
+const canAct = (p) => inHand(p) && !p.allIn;
+const potTotal = () => G.players.reduce((s, p) => s + (p.total || 0), 0);
+const nextIdx = (i, ok) => { const n = G.players.length; for (let k = 1; k <= n; k++) { const j = (i + k) % n; if (ok(G.players[j])) return j; } return -1; };
+function put(p, amt) { amt = Math.min(amt, p.stack); p.stack -= amt; p.bet += amt; p.total += amt; if (p.stack === 0) p.allIn = true; return amt; }
+async function draw(to) { const id = H.deck[H.pos++]; H.log.push(id); if (to) to.push(id); return id; }
+
+async function startHand() {
+  if (busy || H) return; if (G.players[0].stack <= 0) { freeSheet(); return; }
+  busy = true; if (!SER) await newSeries();
+  // bots that went broke leave; new ones sit down
+  G.players.forEach((p, i) => { if (p.bot && p.stack <= 0) { const nb = mkBot(G.players.map((q) => q.name)); G.players[i] = nb; say(`${p.name} left the table. ${nb.name} sat down.`); } });
+  G.nonce++; const nonce = G.nonce, clientSeed = G.clientSeed; SEEN.clear(); say('');
+  H = { deck: await deckFor(SER.appSeed, clientSeed, nonce), pos: 0, log: [], board: [], cur: 0, minR: BB, nonce, clientSeed, street: 0, show: false };
+  for (const p of G.players) Object.assign(p, { hole: [], bet: 0, total: 0, folded: false, allIn: false, acted: false, mayRaise: true, dealt: p.stack > 0, said: '', win: false, hn: '' });
+  const dealt = G.players.filter((p) => p.dealt); if (dealt.length < 2) { H = null; busy = false; return; }
+  G.button = nextIdx(G.button, (p) => p.dealt);
+  const heads = dealt.length === 2, sbI = heads ? G.button : nextIdx(G.button, (p) => p.dealt), bbI = nextIdx(sbI, (p) => p.dealt);
+  put(G.players[sbI], SB); G.players[sbI].said = 'Small blind'; put(G.players[bbI], BB); G.players[bbI].said = 'Big blind'; H.cur = BB;
+  panel('pWait'); $('#waitTxt').textContent = 'Dealing…'; $('#banner').className = '';
+  for (let r = 0; r < 2; r++) { let i = sbI; for (let k = 0; k < dealt.length; k++) { await draw(G.players[i].hole); render(); await sleep(110); i = nextIdx(i, (p) => p.dealt); } }
+  await betting(nextIdx(bbI, (p) => p.dealt));
+  for (const [n, label] of [[3, 'Flop'], [1, 'Turn'], [1, 'River']]) {
+    if (G.players.filter(inHand).length < 2) break;
+    newStreet(); await draw(null); for (let k = 0; k < n; k++) await draw(H.board); H.street++; say(label); render(); await sleep(450);
+    if (G.players.filter(canAct).length >= 2) await betting(nextIdx(G.button, canAct)); else { H.show = true; render(); await sleep(700); }
+  }
+  await showdown();
+}
+function newStreet() { for (const p of G.players) { p.bet = 0; p.acted = false; p.mayRaise = true; if (!p.folded && !p.allIn) p.said = ''; } H.cur = 0; H.minR = BB; }
+async function betting(first) {
+  let i = first;
+  for (let guard = 0; guard < 500; guard++) {
+    if (G.players.filter(inHand).length < 2) return;
+    const actors = G.players.filter(canAct);
+    if (actors.length === 0) return;
+    if (actors.length === 1 && actors[0].bet >= H.cur) return; // nobody left to bet against
+    if (!actors.some((p) => !p.acted || p.bet < H.cur)) return;
+    const p = G.players[i];
+    if (canAct(p) && (!p.acted || p.bet < H.cur)) { H.turn = i; render(); apply(p, p.bot ? await botTurn(p) : await youTurn(p)); H.turn = -1; render(); await sleep(p.bot ? 250 : 80); }
+    i = (i + 1) % G.players.length;
+  }
+}
+function apply(p, a) {
+  const toCall = H.cur - p.bet;
+  if (a.t === 'fold') { p.folded = true; p.said = 'Fold'; }
+  else if (a.t === 'call' || (a.t === 'raise' && a.to <= H.cur)) { if (toCall <= 0) p.said = 'Check'; else { put(p, toCall); p.said = p.allIn ? 'All-in' : 'Call ' + fmt(p.bet); } }
+  else { // raise to a.to (this street's total)
+    const to = Math.min(a.to, p.bet + p.stack), size = to - H.cur, full = size >= H.minR;
+    put(p, to - p.bet); p.said = (p.allIn ? 'All-in ' : (H.cur ? 'Raise to ' : 'Bet ')) + fmt(p.bet);
+    if (full) { H.minR = size; for (const q of G.players) if (q !== p) { q.acted = false; q.mayRaise = true; } }
+    else for (const q of G.players) if (q !== p && q.acted) q.mayRaise = false; // a short all-in doesn't reopen raising
+    H.cur = Math.max(H.cur, p.bet);
+  }
+  p.acted = true; say(p.name + ': ' + p.said);
+}
+async function showdown() {
+  const live = G.players.filter(inHand); H.show = live.length > 1; H.street = 9;
+  for (const p of live) { if (live.length > 1) { const b = best([...p.hole, ...H.board]); p.score = b.score; p.bestCards = b.cards; p.hn = catOf(b.score); } }
+  // pots: one layer per all-in level; folded chips stay in, only players still in can win each layer
+  const levels = [...new Set(G.players.filter((p) => p.total > 0 && inHand(p)).map((p) => p.total))].sort((a, b) => a - b);
+  let prev = 0; const won = new Map();
+  for (const lv of levels) {
+    let amt = 0; for (const p of G.players) amt += Math.max(0, Math.min(p.total, lv) - prev);
+    const elig = live.filter((p) => p.total >= lv); if (!amt || !elig.length) { prev = lv; continue; }
+    const top = Math.max(...elig.map((p) => live.length > 1 ? p.score : 1)), ws = elig.filter((p) => (live.length > 1 ? p.score : 1) === top);
+    const share = Math.floor(amt / ws.length); let odd = amt - share * ws.length;
+    // odd chips go to the winner closest to the left of the button, by the usual rule
+    const order = ws.slice().sort((a, b) => ((G.players.indexOf(a) - G.button + G.players.length) % G.players.length) - ((G.players.indexOf(b) - G.button + G.players.length) % G.players.length));
+    for (const w of order) { const g = share + (odd > 0 ? 1 : 0); if (odd > 0) odd--; won.set(w, (won.get(w) || 0) + g); }
+    prev = lv;
+  }
+  // chips put in above the last caller's level go straight back to their owner
+  const pot = potTotal(); let paid = 0; for (const v of won.values()) paid += v;
+  const top = G.players.reduce((a, p) => (p.total > (a ? a.total : 0) ? p : a), null); if (pot > paid && top) won.set(top, (won.get(top) || 0) + pot - paid);
+  for (const [p, v] of won) { p.stack += v; if (v > p.total) p.win = true; }
+  const potWas = pot;
+  const you = G.players[0], net = (won.get(you) || 0) - you.total; G.stats.hands++; if (you.win) { G.stats.won++; G.stats.biggest = Math.max(G.stats.biggest, net); }
+  SER.hands.push({ nonce: H.nonce, clientSeed: H.clientSeed, log: H.log.slice(), seats: G.players.filter((p) => p.dealt).map((p) => ({ name: p.name, hole: p.hole.slice() })), board: H.board.slice() });
+  const winners = G.players.filter((p) => p.win);
+  banner(winners.length ? (winners.includes(you) ? (winners.length > 1 ? 'Split pot!' : 'You win!') : winners.map((p) => p.name).join(' & ') + (winners.length > 1 ? ' split' : ' wins')) : 'Pot returned',
+    (H.show && winners[0] ? winners[0].hn + ' · ' : '') + fmt(pot) + ' chips');
+  for (const p of G.players) { p.bet = 0; p.total = 0; } render(); $('#pot').textContent = 'Pot ' + fmt(potWas); H = null; save();
+  if (SER.hands.length >= SERIES_MAX) { endSeries(); await newSeries(); say('Seed series finished and revealed. Open Fair to check it.'); }
+  panel('pDeal'); $('#deal').textContent = you.stack > 0 ? 'Deal next hand' : 'Get 2,000 free chips'; busy = false;
+}
+
+/* ================= Players' turns ================= */
+// A bot gets ONLY this: its own two cards, the board and the public betting. It never sees the deck or anyone's cards.
+async function botTurn(p) {
+  const view = { hole: p.hole.slice(), board: H.board.slice(), toCall: H.cur - p.bet, pot: potTotal(), bet: p.bet, stack: p.stack, cur: H.cur, minR: H.minR, mayRaise: p.mayRaise, opps: G.players.filter(inHand).length - 1 };
+  await sleep(500 + Math.random() * 500);
+  return botDecide(view, p);
+}
+function botDecide(v, me) {
+  const eq = equity(v.hole, v.board, v.opps, 220), rel = eq * (v.opps + 1), r = Math.random(), odds = v.toCall / (v.pot + v.toCall);
+  const canRaise = v.mayRaise && v.stack > v.toCall;
+  const raiseTo = (x) => { let to = Math.max(v.cur + v.minR, Math.round(x / 10) * 10); if (to - v.bet >= v.stack * 0.7) to = v.bet + v.stack; return { t: 'raise', to }; };
+  if (v.toCall <= 0) {
+    if (canRaise && (rel > 1.45 - me.aggro * 0.2 || r < me.aggro * 0.1)) return raiseTo(v.cur + Math.max(BB, v.pot * (0.45 + me.aggro * 0.4)));
+    return { t: 'call' };
+  }
+  if (canRaise && rel > 1.85 - me.aggro * 0.25 && r < 0.6 + me.aggro * 0.4) return raiseTo(v.cur + Math.max(v.minR, v.pot * 0.8));
+  if (eq >= odds * (1.15 - me.loose * 0.35) || (v.toCall <= BB && rel > 0.7)) return { t: 'call' };
+  if (canRaise && r < me.aggro * 0.04) return raiseTo(v.cur + v.pot);
+  return { t: 'fold' };
+}
+function youTurn(p) {
+  return new Promise((res) => {
+    waitFn = res; const toCall = H.cur - p.bet, canR = p.mayRaise && p.stack > toCall;
+    $('#bCall').textContent = toCall <= 0 ? 'Check' : toCall >= p.stack ? 'All-in ' + fmt(p.stack) : 'Call ' + fmt(toCall);
+    $('#raiseRow').hidden = $('#bRaise').hidden = !canR;
+    const min = Math.min(H.cur + H.minR, p.bet + p.stack), max = p.bet + p.stack, s = $('#amt');
+    s.min = min; s.max = max; s.step = 10; s.value = min; s.dataset.min = min; syncRaise(); panel('pAct'); showOdds(p);
+  });
+}
+function syncRaise() { const s = $('#amt'), v = +s.value, p = G.players[0]; $('#bRaise').textContent = (v >= p.bet + p.stack ? 'All-in ' : (H && H.cur ? 'Raise to ' : 'Bet ')) + fmt(v); }
+function you(t, to) { if (!waitFn) return; const f = waitFn; waitFn = null; panel('pWait'); $('#waitTxt').textContent = 'Others are thinking…'; f({ t, to }); }
+let oddsOn = false; try { oddsOn = localStorage.getItem(KEY + '.odds') === '1'; } catch (e) {}
+function showOdds(p) { const o = $('#odds'); if (!oddsOn || !H || !p.hole.length || p.folded) { o.hidden = true; return; }
+  const e = equity(p.hole, H.board, G.players.filter(inHand).length - 1, 500); o.hidden = false; o.textContent = 'Your win chance ≈ ' + Math.round(e * 100) + '%'; }
+
+/* ================= Drawing the table ================= */
+const SEEN = new Set(); // cards already on screen don't replay the deal animation
+function cardHTML(id, hi, key) { const k = key || id, fresh = !SEEN.has(k); SEEN.add(k); if (id == null) return `<div class="card back${fresh ? ' new' : ''}"></div>`; const s = Math.floor(id / 13), red = s === 1 || s === 2, rk = RANK[id % 13] === 'T' ? '10' : RANK[id % 13];
+  return `<div class="card${red ? ' red' : ''}${hi ? ' hi' : ''}${fresh ? ' new' : ''}" role="img" aria-label="${cardName(id)}"><span class="r">${rk}</span><span class="s">${SUITS[s]}</span><span class="big">${SUITS[s]}</span></div>`; }
+function render() {
+  const n = G.players.length, you = G.players[0];
+  $('#bal').textContent = fmt(you.stack);
+  $('#seal').textContent = SER ? SER.commit : '…';
+  const winCards = new Set(G.players.filter((p) => p.win && p.bestCards).flatMap((p) => p.bestCards));
+  $('#board').innerHTML = Array.from({ length: 5 }, (_, i) => H || G.players.some((p) => p.win) ? (lastBoard()[i] != null ? cardHTML(lastBoard()[i], winCards.has(lastBoard()[i]), 'f' + lastBoard()[i]) : '<div class="slot"></div>') : '<div class="slot"></div>').join('');
+  $('#pot').textContent = 'Pot ' + fmt(potTotal());
+  $('#seats').innerHTML = G.players.map((p, i) => {
+    const a = Math.PI / 2 + i * 2 * Math.PI / n, x = 50 + 41 * Math.cos(a), y = 50 + (i === 0 ? 31 : 40) * Math.sin(a); // your seat sits higher so your cards stay on the felt
+    const showFace = i === 0 || (p.hole && p.hole.length && !p.folded && (H ? H.show : !!p.hn));
+    const cards = (p.hole || []).map((c, k) => showFace ? cardHTML(c, winCards.has(c), 'f' + c) : cardHTML(null, false, 'b' + i + k)).join('');
+    const bx = 50 + 24 * Math.cos(a), by = 50 + 22 * Math.sin(a), dbx = 50 + 31 * Math.cos(a + .35), dby = 50 + 29 * Math.sin(a + .35);
+    return `<div class="seat${i === 0 ? ' me' : ''}${H && H.turn === i ? ' turn' : ''}${p.folded ? ' folded' : ''}${p.win ? ' win' : ''}" style="left:${x}%;top:${y}%">
+      ${i === 0 ? '' : `<div class="cards">${cards}</div>`}<div class="act">${esc(p.said || '')}</div>
+      <div class="plate"><b>${esc(p.name)}</b><span>${p.stack > 0 || (H && p.dealt) ? fmt(p.stack) : 'out'}</span></div><div class="hn">${esc(p.hn || '')}</div>
+      ${i === 0 ? `<div class="cards">${cards}</div>` : ''}</div>
+      ${p.bet ? `<div class="bet" style="left:${bx}%;top:${by}%;transform:translate(-50%,-50%)">${fmt(p.bet)}</div>` : ''}
+      ${i === G.button ? `<div class="dbtn" style="left:${dbx}%;top:${dby}%;transform:translate(-50%,-50%)">D</div>` : ''}`;
+  }).join('');
+}
+let LB = []; const lastBoard = () => (H ? (LB = H.board) : LB);
+function panel(id) { for (const k of ['pDeal', 'pAct', 'pWait']) $('#' + k).hidden = k !== id; if (id !== 'pAct') $('#odds').hidden = true; }
+const say = (t) => { $('#say').textContent = t; };
+function banner(b, s) { const el = $('#banner'); el.querySelector('b').textContent = b; el.querySelector('span').textContent = s; el.className = 'on'; setTimeout(() => { el.className = ''; }, 2600); }
+
+/* ================= Sheets ================= */
+function openSheet(t, html) { $('#shTitle').textContent = t; $('#shBody').innerHTML = html; $('#sheet').classList.add('on'); }
+const closeSheet = () => $('#sheet').classList.remove('on');
+function fairSheet() {
+  openSheet('Fair play check', `
+  <p>Nobody can choose the cards: not this game, not the bots, and not you. Every hand's shuffle mixes two seeds, and the game's seed is locked in before yours is used.</p>
+  <h3>Right now</h3>
+  <span class="lab">The game's secret seed is sealed. This is its fingerprint (SHA-256), fixed before the hands it deals:</span><code>${SER ? SER.commit : '…'}</code>
+  <span class="lab">Your seed (mixed into every shuffle). Type anything you like, the more random the better:</span>
+  <input type="text" id="cs" value="${esc(G.clientSeed)}" maxlength="64" autocomplete="off" spellcheck="false">
+  <button class="sbtn" id="csSave" ${H ? 'disabled' : ''}>Use my seed</button><button class="sbtn" id="csRand" ${H ? 'disabled' : ''}>Random seed</button>
+  <p>Hands dealt with this sealed seed: ${SER ? SER.hands.length : 0} of ${SERIES_MAX}. Next hand number: ${G.nonce + 1}.</p>
+  <button class="sbtn" id="rotate" ${H || !SER || !SER.hands.length ? 'disabled' : ''}>Reveal the sealed seed now and check every hand</button>
+  <h3>Revealed seeds</h3>
+  ${G.past.length ? G.past.slice().reverse().map((s, k) => `<div class="past"><b>Series of ${s.hands.length} hand${s.hands.length > 1 ? 's' : ''}</b> (hands ${s.hands[0].nonce}–${s.hands[s.hands.length - 1].nonce})
+    <span class="lab">Game seed, secret until revealed:</span><code>${s.appSeed}</code><span class="lab">Fingerprint shown before those hands:</span><code>${s.commit}</code>
+    <button class="sbtn" data-v="${G.past.length - 1 - k}">Check this series</button><div id="v${G.past.length - 1 - k}"></div></div>`).join('')
+  : '<p>None yet. After 50 hands, when you press the reveal button, or when you leave the page, the sealed seed is revealed here so you can check it.</p>'}
+  <h3>How it works</h3>
+  <ol><li><b>Game seed:</b> 32 random bytes from your device's secure random generator (crypto.getRandomValues). Its SHA-256 fingerprint is shown before any hand uses it.</li>
+  <li><b>Your seed:</b> whatever you type. Because the game's seed is already locked in, the game can't pick a seed that works against yours. For the strongest guarantee, change your seed after a new fingerprint appears.</li>
+  <li><b>Shuffle:</b> each hand's random numbers are SHA-256 of "gameSeed:yourSeed:handNumber:k". They drive a Fisher–Yates shuffle with rejection sampling, so every one of the 52! deck orders is equally likely.</li>
+  <li><b>Dealing:</b> cards come off the top in the standard order: two rounds starting left of the dealer, then burn + flop, burn + turn, burn + river.</li>
+  <li><b>Bots:</b> each bot is only given its own two cards, the board and the betting. They work out their odds by imagining random cards for everyone else, and their bluffs use separate randomness that never touches the deck.</li>
+  <li><b>Money:</b> no rake, everyone starts with the same chips, the dealer button rotates, and side pots and odd chips follow the standard rules.</li></ol>
+  <h3>The honest part</h3>
+  <p>Fair cards don't mean you'll always win: good and bad luck both happen. Everything runs on your device, so someone digging in the browser's developer tools could peek at the sealed seed while it's in use. That could only help a person cheat the bots, never the other way around.</p>`);
+}
+async function checkSeries(i) {
+  const s = G.past[i], out = $('#v' + i); if (!s) return; out.innerHTML = '<p>Checking…</p>';
+  const okSeal = (await sha256hex(s.appSeed)) === s.commit; let okAll = true; const lines = [];
+  for (const h of s.hands) { const d = await deckFor(s.appSeed, h.clientSeed, h.nonce), ok = h.log.every((id, k) => d[k] === id); okAll = okAll && ok;
+    lines.push(`#${h.nonce} ${ok ? '✓' : '✗'} board ${h.board.map(cardName).join(' ') || '(none)'} · ` + h.seats.map((p) => `${esc(p.name)} ${p.hole.map(cardName).join(' ')}`).join(' · ')); }
+  out.innerHTML = `<p class="${okSeal && okAll ? 'ok' : 'bad'}">${okSeal && okAll ? `✓ Verified. The seed matches its fingerprint, and every card of all ${s.hands.length} hands matches the shuffle.` : `✗ Mismatch: ${okSeal ? '' : 'the seed does not match its fingerprint. '}${okAll ? '' : 'some dealt cards differ from the shuffle.'}`}</p><div class="hands">${lines.join('<br>')}</div>`;
+}
+function menuSheet() { const s = G.stats;
+  openSheet('Table', `<div class="grid"><div><b>${fmt(s.hands)}</b><span>Hands</span></div><div><b>${fmt(s.won)}</b><span>Won</span></div><div><b>+${fmt(s.biggest)}</b><span>Biggest win</span></div></div>
+  <h3>Players at the table</h3><p>${[1, 2, 3, 4, 5].map((k) => `<button class="sbtn" data-bots="${k}" ${H ? 'disabled' : ''} aria-pressed="${G.bots === k}">${k} bot${k > 1 ? 's' : ''}${G.bots === k ? ' ✓' : ''}</button>`).join('')}</p>
+  <h3>Rules</h3><ul><li>No-limit Texas Hold'em, blinds ${SB} / ${BB}. Everyone starts with ${fmt(START)} play chips. Chips are play money and can't be bought or cashed out.</li>
+  <li>A raise must be at least as big as the last raise. A short all-in doesn't reopen raising.</li><li>Best five cards from your two plus the five on the board. Ties split the pot.</li></ul>
+  <h3>Hand ranks, best to worst</h3><p>Straight flush, Four of a kind, Full house, Flush, Straight, Three of a kind, Two pair, Pair, High card.</p>
+  <h3>Keys</h3><p>F fold · C check or call · R raise · Enter deal</p>
+  <button class="sbtn" id="reset" ${H ? 'disabled' : ''}>Reset chips and stats</button>`); }
+function freeSheet() { openSheet('Out of chips?', '<p>Chips here are just for fun and can never be bought or cashed out. Here are some more.</p><button class="sbtn" id="claim">Get 2,000 free chips</button>'); }
+
+/* ================= Wiring ================= */
+$('#deal').onclick = () => { if (G.players[0].stack <= 0) return freeSheet(); startHand(); };
+$('#bFold').onclick = () => you('fold'); $('#bCall').onclick = () => you('call'); $('#bRaise').onclick = () => you('raise', +$('#amt').value);
+$('#amt').oninput = syncRaise;
+$('#raiseRow').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (!b || !H) return; const p = G.players[0], s = $('#amt'), pot = potTotal() + (H.cur - p.bet);
+  const v = { min: +s.dataset.min, half: H.cur + Math.round(pot / 2 / 10) * 10, pot: H.cur + Math.round(pot / 10) * 10, all: p.bet + p.stack }[b.dataset.p];
+  s.value = Math.max(+s.min, Math.min(+s.max, v)); syncRaise(); });
+$('#oddsBtn').setAttribute('aria-pressed', String(oddsOn));
+$('#oddsBtn').onclick = () => { oddsOn = !oddsOn; $('#oddsBtn').setAttribute('aria-pressed', String(oddsOn)); try { localStorage.setItem(KEY + '.odds', oddsOn ? '1' : '0'); } catch (e) {} if (waitFn) showOdds(G.players[0]); else $('#odds').hidden = true; };
+$('#fairBtn').onclick = fairSheet; $('#menuBtn').onclick = menuSheet; $('#shClose').onclick = closeSheet;
+$('#sheet').addEventListener('click', async (e) => {
+  if (e.target.id === 'sheet') return closeSheet();
+  const t = e.target;
+  if (t.id === 'csSave' && !H) { const v = $('#cs').value.trim(); if (v) { G.clientSeed = v; save(); fairSheet(); } }
+  if (t.id === 'csRand' && !H) { G.clientSeed = rand32().slice(0, 16); save(); fairSheet(); }
+  if (t.id === 'rotate' && !H) { endSeries(); await newSeries(); fairSheet(); checkSeries(G.past.length - 1); }
+  if (t.dataset && t.dataset.v != null) checkSeries(+t.dataset.v);
+  if (t.dataset && t.dataset.bots && !H) { G.bots = +t.dataset.bots; fillSeats(); save(); render(); menuSheet(); }
+  if (t.id === 'claim') { if (G.players[0].stack <= 0) { G.players[0].stack = START; G.stats.free += START; save(); render(); $('#deal').textContent = 'Deal next hand'; } closeSheet(); }
+  if (t.id === 'reset' && !H) { if (t.dataset.sure) { G.players = [{ name: 'You', stack: START, bot: false }]; G.stats = { hands: 0, won: 0, biggest: 0, free: 0 }; fillSeats(); save(); render(); closeSheet(); } else { t.dataset.sure = 1; t.textContent = 'Tap again to confirm'; } }
+});
+addEventListener('keydown', (e) => { if ($('#sheet').classList.contains('on')) { if (e.key === 'Escape') closeSheet(); return; } if (e.target.closest('input')) return;
+  const k = e.key.toLowerCase(); if (k === 'enter' && !H && !busy && !e.target.closest('button')) $('#deal').click();
+  if (waitFn) { if (k === 'f') you('fold'); if (k === 'c') you('call'); if (k === 'r' && !$('#bRaise').hidden) you('raise', +$('#amt').value); } });
+
+render(); panel('pDeal'); newSeries();
+}
+</script>
+</body>
+</html>
