@@ -196,7 +196,7 @@ const mkBot = (taken) => { const name = NAMES.filter((n) => !taken.includes(n))[
 let G = { bots: 4, players: [{ name: 'You', stack: START, bot: false }], button: 0, nonce: 0, clientSeed: rand32().slice(0, 16), past: [], stats: { hands: 0, won: 0, biggest: 0, free: 0 } };
 try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && Array.isArray(s.players)) G = Object.assign(G, s); } catch (e) {}
 let SER = null; // current sealed series: { appSeed, commit, hands: [] } (appSeed lives only in memory until revealed)
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} };
+const save = () => { if (typeof MP !== 'undefined' && MP.on) return; try { localStorage.setItem(KEY, JSON.stringify(G)); } catch (e) {} };
 function fillSeats() { while (G.players.length - 1 < G.bots) G.players.push(mkBot(G.players.map((p) => p.name))); G.players = G.players.slice(0, G.bots + 1); G.button %= G.players.length; }
 fillSeats();
 async function newSeries() { const appSeed = rand32(); SER = { appSeed, commit: await sha256hex(appSeed), hands: [], started: G.nonce + 1 }; render(); }
@@ -244,7 +244,7 @@ async function betting(first) {
     if (actors.length === 1 && actors[0].bet >= H.cur) return; // nobody left to bet against
     if (!actors.some((p) => !p.acted || p.bet < H.cur)) return;
     const p = G.players[i];
-    if (canAct(p) && (!p.acted || p.bet < H.cur)) { H.turn = i; render(); apply(p, p.bot ? await botTurn(p) : await youTurn(p)); H.turn = -1; render(); await sleep(p.bot ? 250 : 80); }
+    if (canAct(p) && (!p.acted || p.bet < H.cur)) { H.turn = i; render(); apply(p, p.remote ? await remoteTurn(p) : p.bot ? await botTurn(p) : await youTurn(p)); H.turn = -1; render(); await sleep(p.bot ? 250 : 80); }
     i = (i + 1) % G.players.length;
   }
 }
@@ -262,6 +262,7 @@ function apply(p, a) {
   p.acted = true; say(p.name + ': ' + p.said);
 }
 async function showdown() {
+  if (MP.on && !H.revealedAll && G.players.filter(inHand).length > 1) await mpRevealAll(G.players.filter(inHand));
   const live = G.players.filter(inHand); H.show = live.length > 1; H.street = 9;
   for (const p of live) { if (live.length > 1) { const b = best([...p.hole, ...H.board]); p.score = b.score; p.bestCards = b.cards; p.hn = catOf(b.score); } }
   // pots: one layer per all-in level; folded chips stay in, only players still in can win each layer
@@ -283,13 +284,13 @@ async function showdown() {
   for (const [p, v] of won) { p.stack += v; if (v > p.total) p.win = true; }
   const potWas = pot;
   const you = G.players[0], net = (won.get(you) || 0) - you.total; G.stats.hands++; if (you.win) { G.stats.won++; G.stats.biggest = Math.max(G.stats.biggest, net); }
-  SER.hands.push({ nonce: H.nonce, clientSeed: H.clientSeed, log: H.log.slice(), seats: G.players.filter((p) => p.dealt).map((p) => ({ name: p.name, hole: p.hole.slice() })), board: H.board.slice() });
+  if (!MP.on) SER.hands.push({ nonce: H.nonce, clientSeed: H.clientSeed, log: H.log.slice(), seats: G.players.filter((p) => p.dealt).map((p) => ({ name: p.name, hole: p.hole.slice() })), board: H.board.slice() });
   const winners = G.players.filter((p) => p.win);
-  banner(winners.length ? (winners.includes(you) ? (winners.length > 1 ? 'Split pot!' : 'You win!') : winners.map((p) => p.name).join(' & ') + (winners.length > 1 ? ' split' : ' wins')) : 'Pot returned',
+  banner(winners.length ? (MP.on ? winners.map((p) => p.name).join(' & ') + (winners.length > 1 ? ' split it' : ' wins') : winners.includes(you) ? (winners.length > 1 ? 'Split pot!' : 'You win!') : winners.map((p) => p.name).join(' & ') + (winners.length > 1 ? ' split' : ' wins')) : 'Pot returned',
     (H.show && winners[0] ? winners[0].hn + ' · ' : '') + fmt(pot) + ' chips');
-  for (const p of G.players) { p.bet = 0; p.total = 0; } render(); $('#pot').textContent = 'Pot ' + fmt(potWas); H = null; save();
-  if (SER.hands.length >= SERIES_MAX) { endSeries(); await newSeries(); say('Seed series finished and revealed. Open Fair to check it.'); }
-  panel('pDeal'); $('#deal').textContent = you.stack > 0 ? 'Deal next hand' : 'Get 2,000 free chips'; busy = false;
+  for (const p of G.players) { p.bet = 0; p.total = 0; } render(); $('#pot').textContent = 'Pot ' + fmt(potWas); H = null; save(); mpBroadcast();
+  if (!MP.on && SER.hands.length >= SERIES_MAX) { endSeries(); await newSeries(); say('Seed series finished and revealed. Open Fair to check it.'); }
+  panel('pDeal'); $('#deal').textContent = MP.on ? 'Deal next hand' : you.stack > 0 ? 'Deal next hand' : 'Get 2,000 free chips'; busy = false; mpBroadcast();
 }
 
 /* ================= Players' turns ================= */
@@ -334,7 +335,8 @@ function cardHTML(id, hi, key) { const k = key || id, fresh = !SEEN.has(k); SEEN
 function render() {
   const n = G.players.length, you = G.players[0];
   $('#bal').textContent = fmt(you.stack);
-  $('#seal').textContent = SER ? SER.commit : '…';
+  $('#seal').previousElementSibling.textContent = MP.on ? 'Multiplayer table' : 'Sealed seed fingerprint';
+  $('#seal').textContent = MP.on ? `Room ${MP.code} · cards locked by every player (mental poker)` : SER ? SER.commit : '…';
   const winCards = new Set(G.players.filter((p) => p.win && p.bestCards).flatMap((p) => p.bestCards));
   $('#board').innerHTML = Array.from({ length: 5 }, (_, i) => H || G.players.some((p) => p.win) ? (lastBoard()[i] != null ? cardHTML(lastBoard()[i], winCards.has(lastBoard()[i]), 'f' + lastBoard()[i]) : '<div class="slot"></div>') : '<div class="slot"></div>').join('');
   $('#pot').textContent = 'Pot ' + fmt(potTotal());
@@ -350,16 +352,278 @@ function render() {
       ${p.bet ? `<div class="bet" style="left:${bx}%;top:${by}%;transform:translate(-50%,-50%)">${fmt(p.bet)}</div>` : ''}
       ${i === G.button ? `<div class="dbtn" style="left:${dbx}%;top:${dby}%;transform:translate(-50%,-50%)">D</div>` : ''}`;
   }).join('');
+  mpBroadcast();
 }
 let LB = []; const lastBoard = () => (H ? (LB = H.board) : LB);
 function panel(id) { for (const k of ['pDeal', 'pAct', 'pWait']) $('#' + k).hidden = k !== id; if (id !== 'pAct') $('#odds').hidden = true; }
-const say = (t) => { $('#say').textContent = t; };
-function banner(b, s) { const el = $('#banner'); el.querySelector('b').textContent = b; el.querySelector('span').textContent = s; el.className = 'on'; setTimeout(() => { el.className = ''; }, 2600); }
+const say = (t) => { $('#say').textContent = t; if (typeof MP !== 'undefined') mpBroadcast(); };
+function banner(b, s) { if (typeof MP !== 'undefined' && MP.on && MP.role === 'host') broadcast({ t: 'banner', b, s }); const el = $('#banner'); el.querySelector('b').textContent = b; el.querySelector('span').textContent = s; el.className = 'on'; setTimeout(() => { el.className = ''; }, 2600); }
+
+
+/* ================= Multiplayer: mental poker =================
+   Every player gets their own secret key each hand (commutative encryption: x^k mod p, with a 1024-bit safe prime p).
+   1. Shuffle: the deck goes around the table. Each player locks every card with their key and scrambles the order.
+      Nobody knows the order, and nobody can pick it, as long as even one player shuffled honestly.
+   2. Your two cards: every OTHER player removes their lock. Your lock stays on, so only your computer can read them.
+      Each computer refuses to unlock its own cards, or the same card twice, so a host can't trick it into revealing yours.
+   3. Board cards: everyone removes their lock, so everyone sees them.
+   4. Showdown: players still in reveal their key, and every computer checks their cards against what was dealt.
+   So nobody, including the host or someone in the developer tools, can see another player's cards before showdown. */
+const PRIME = BigInt('0xFFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74020BBEA63B139B22514A08798E3404DDEF9519B3CD3A431B302B0A6DF25F14374FE1356D6D51C245E485B576625E7EC6F44C42E9A637ED6B0BFF5CB6F406B7EDEE386BFB5A899FA5AE9F24117C4B1FE649286651ECE65381FFFFFFFFFFFFFFFF'), PM1 = PRIME - 1n;
+const modpow = (b, e, m) => { let r = 1n; b %= m; while (e > 0n) { if (e & 1n) r = r * b % m; b = b * b % m; e >>= 1n; } return r; };
+const gcd = (a, b) => { while (b) [a, b] = [b, a % b]; return a; };
+const modinv = (a, m) => { let [r0, r1, s0, s1] = [a, m, 1n, 0n]; while (r1) { const q = r0 / r1; [r0, r1] = [r1, r0 - q * r1]; [s0, s1] = [s1, s0 - q * s1]; } return ((s0 % m) + m) % m; };
+const CARD = Array.from({ length: 52 }, (_, i) => BigInt(i + 2) ** 2n % PRIME); // squares, so every card value looks alike
+const CARDIDX = new Map(CARD.map((v, i) => [v.toString(16), i]));
+const randBig = (n) => { const b = new Uint8Array(n); crypto.getRandomValues(b); return BigInt('0x' + Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')); };
+function newKey() { for (;;) { const k = (randBig(128) % PM1) | 1n; if (k > 2n && gcd(k, PM1) === 1n) return { k, d: modinv(k, PM1) }; } }
+const rint = (n) => { const lim = Math.floor(4294967296 / n) * n, a = new Uint32Array(1); do crypto.getRandomValues(a); while (a[0] >= lim); return a[0] % n; };
+const lock = (hex, e) => modpow(BigInt('0x' + hex), e, PRIME).toString(16);
+
+const MP = { on: false, role: null, code: '', name: '', peers: [], mySeat: 0, hand: 0, key: null, myHole: [], myPos: new Set(), stripped: new Set(), holeEnc: {}, wait: new Map(), rid: 0, acts: new Map(), log: [], channels: [] };
+try { MP.name = localStorage.getItem(KEY + '.name') || ''; } catch (e) {}
+// what each computer does when asked: the same code runs for the host's own seat and for every guest
+function cryptoHandle(m) {
+  if (m.t === 'kx') { MP.key = newKey(); MP.hand = m.hand; MP.myHole = []; MP.myPos = new Set(); MP.stripped = new Set(); MP.holeEnc = {}; return 'ok'; }
+  if (m.t === 'shuffle') { if (!Array.isArray(m.deck) || m.deck.length !== 52) return null; const d = m.deck.map((h) => lock(h, MP.key.k));
+    for (let i = 51; i > 0; i--) { const j = rint(i + 1); [d[i], d[j]] = [d[j], d[i]]; } return d; }
+  if (m.t === 'strip') { const out = [];
+    for (const it of m.items) {
+      if (it.owner === MP.mySeat || MP.myPos.has(it.pos)) { out.push(it); continue; } // never unlock my own cards
+      if (MP.stripped.has(it.pos)) return null;                                     // never unlock the same card twice
+      MP.stripped.add(it.pos); out.push({ ...it, v: lock(it.v, MP.key.d) });
+    } return out; }
+  if (m.t === 'hole') { if (m.items.length !== 2 || m.items.some((it) => MP.stripped.has(it.pos))) return 'bad';
+    const ids = m.items.map((it) => CARDIDX.get(lock(it.v, MP.key.d))); if (ids.some((x) => x == null) || ids[0] === ids[1]) return 'bad';
+    MP.myHole = ids; for (const it of m.items) MP.myPos.add(it.pos); return 'ok'; }
+  if (m.t === 'reveal') return { k: MP.key.k.toString(16), cards: MP.myHole };
+  return null;
+}
+const checkReveal = (enc, r) => !!(r && enc && Array.isArray(r.cards) && r.cards.length === 2 && r.cards.every((c, i) => Number.isInteger(c) && c >= 0 && c < 52 && lock(CARD[c].toString(16), BigInt('0x' + r.k)) === enc[i]));
+
+// ---- talking to each other: the same free matchmaking services as OTM Stickmen Online, then a direct connection ----
+const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }], SIG_URL = 'wss://0.peerjs.com:443/peerjs';
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', randCode = () => Array.from({ length: 4 }, () => CODE_CHARS[rint(CODE_CHARS.length)]).join('');
+const hostAddr = { A: (c) => 'otm-poker-v1-' + c.toLowerCase(), B: (c) => 'otmpoker1-' + c.toLowerCase() + '-host' };
+function sigOpen(id, onMsg) { return new Promise((resolve, reject) => { let ws, done = false; const fail = (w) => { if (done) return; done = true; try { ws && ws.close(); } catch (e) {} reject(w); };
+  try { ws = new WebSocket(`${SIG_URL}?key=peerjs&id=${encodeURIComponent(id)}&token=${Math.random().toString(36).slice(2)}&version=1.5.4`); } catch (e) { fail('blocked'); return; }
+  const t = setTimeout(() => fail('timeout'), 9000); ws.onerror = () => { clearTimeout(t); fail('blocked'); }; ws.onclose = () => { clearTimeout(t); fail('blocked'); };
+  ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (done) return;
+    if (m.type === 'OPEN') { done = true; clearTimeout(t); const hb = setInterval(() => { try { ws.send('{"type":"HEARTBEAT"}'); } catch (e) {} }, 5000); ws.onclose = ws.onerror = null;
+      ws.onmessage = (e2) => { let m2; try { m2 = JSON.parse(e2.data); } catch (e) { return; } if (m2.type === 'OFFER' && m2.payload && m2.payload.k) onMsg({ ...m2.payload, via: 'A' }); };
+      resolve({ name: 'A', send: (dst, msg) => { try { ws.send(JSON.stringify({ type: 'OFFER', dst, payload: msg })); } catch (e) {} }, close: () => { clearInterval(hb); try { ws.close(); } catch (e) {} } }); }
+    else if (m.type === 'ID-TAKEN') { clearTimeout(t); fail('taken'); } else if (m.type === 'ERROR') { clearTimeout(t); fail('error'); } }; }); }
+function ntfyOpen(addr, onMsg) { return new Promise((resolve, reject) => { let es, done = false; const t = setTimeout(() => { if (!done) { done = true; try { es && es.close(); } catch (e) {} reject('timeout'); } }, 9000);
+  try { es = new EventSource(`https://ntfy.sh/${addr}/sse`); } catch (e) { clearTimeout(t); reject('blocked'); return; }
+  const ch = { name: 'B', send: (dst, msg) => { try { fetch(`https://ntfy.sh/${dst}`, { method: 'POST', body: JSON.stringify({ ...msg, from: addr }) }).catch(() => {}); } catch (e) {} }, close: () => { try { es.close(); } catch (e) {} } };
+  es.onopen = () => { if (!done) { done = true; clearTimeout(t); resolve(ch); } };
+  es.onmessage = (ev) => { let o; try { o = JSON.parse(ev.data); } catch (e) { return; } if (o && o.event === 'message' && o.message) { let m; try { m = JSON.parse(o.message); } catch (e) { return; } if (m && m.k) onMsg({ ...m, via: 'B' }); } };
+  es.onerror = () => { if (!done) { done = true; clearTimeout(t); try { es.close(); } catch (e) {} reject('blocked'); } }; }); }
+async function openBoth(a, b, onMsg) { const res = await Promise.allSettled([sigOpen(a, onMsg), ntfyOpen(b, onMsg)]); return { A: res[0].status === 'fulfilled' ? res[0].value : null, B: res[1].status === 'fulfilled' ? res[1].value : null, whyA: res[0].reason }; }
+const gathered = (pc) => new Promise((res) => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 3000); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
+const closeChannels = () => { for (const c of MP.channels) try { c.close(); } catch (e) {} MP.channels = []; };
+const mpStatus = (t) => { MP.st = t; const el = $('#mpStatus'); if (el) el.textContent = t; };
+const NET_HELP = " If it won't connect, your network may block it (common on school WiFi), or try the GitHub site in Chrome.";
+
+async function mpHost() {
+  if (typeof RTCPeerConnection === 'undefined') return mpStatus("This browser can't do online play.");
+  mpReset(); MP.role = 'host'; MP.peers = []; lobbySheet(); mpStatus('Opening a room…');
+  const onMsg = async (m) => {
+    if (MP.role !== 'host' || !m.gid) return; const ch = MP.channels.find((c) => c.name === m.via);
+    if (m.k === 'knock') {
+      if (MP.on || (MP.peers.length >= 5 && !MP.peers.some((q) => q.gid === m.gid))) { ch && ch.send(m.from, { k: 'busy', gid: m.gid }); return; }
+      let peer = MP.peers.find((q) => q.gid === m.gid);
+      if (!peer) { peer = { gid: m.gid, name: 'Guest', pc: new RTCPeerConnection({ iceServers: ICE }), open: false }; MP.peers.push(peer);
+        const dc = peer.pc.createDataChannel('poker', { ordered: true }); peer.dc = dc;
+        dc.onopen = () => { peer.open = true; lobbySheet(); }; dc.onclose = () => mpPeerGone(peer);
+        dc.onmessage = (ev) => { let x; try { x = JSON.parse(ev.data); } catch (e) { return; } hostGot(peer, x); };
+        await peer.pc.setLocalDescription(await peer.pc.createOffer()); await gathered(peer.pc); }
+      ch && ch.send(m.from, { k: 'offer', gid: m.gid, sdp: peer.pc.localDescription.sdp });
+    } else if (m.k === 'answer') { const peer = MP.peers.find((q) => q.gid === m.gid); if (peer && !peer.pc.remoteDescription) try { await peer.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); } catch (e) {} }
+  };
+  let code = null, opened = null;
+  for (let tries = 0; tries < 5 && !code; tries++) { const c = randCode(); opened = await openBoth(hostAddr.A(c), hostAddr.B(c), onMsg);
+    if (MP.role !== 'host') { for (const x of [opened.A, opened.B]) x && x.close(); return; }
+    if (!opened.A && opened.whyA === 'taken') { opened.B && opened.B.close(); continue; } if (!opened.A && !opened.B) { mpStatus("Couldn't reach the matchmaking services." + NET_HELP); return; } code = c; }
+  if (!code) return mpStatus("Couldn't get a free room code. Try again.");
+  MP.channels = [opened.A, opened.B].filter(Boolean); MP.code = code; lobbySheet(); mpStatus('Waiting for friends to join…');
+}
+async function mpJoin(code) {
+  code = code.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 4) return mpStatus('Room codes have 4 letters.');
+  if (typeof RTCPeerConnection === 'undefined') return mpStatus("This browser can't do online play.");
+  mpReset(); MP.role = 'guest'; MP.code = code; const gid = Math.random().toString(36).slice(2, 12); const pc = new RTCPeerConnection({ iceServers: ICE }); MP.pc = pc;
+  pc.ondatachannel = (e) => { const dc = e.channel; MP.dc = dc; dc.onopen = () => { closeChannels(); dc.send(JSON.stringify({ t: 'hello', name: MP.name || 'Guest' })); mpStatus('Connected! Waiting for the host to start…'); };
+    dc.onclose = () => { if (MP.role === 'guest') mpLeave('The host left the table.'); }; dc.onmessage = (ev) => { let x; try { x = JSON.parse(ev.data); } catch (e) { return; } guestGot(x); }; };
+  let got = false;
+  const onMsg = async (m) => { if (MP.role !== 'guest' || m.gid !== gid) return;
+    if (m.k === 'busy') { mpStatus('That table is full or already playing.'); got = true; return; }
+    if (m.k === 'offer' && !got) { got = true; mpStatus('Table found! Connecting…');
+      try { await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp }); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc);
+        for (const ch of MP.channels) ch.send(ch.name === 'A' ? hostAddr.A(code) : hostAddr.B(code), { k: 'answer', gid, sdp: pc.localDescription.sdp }); } catch (e) { mpStatus('Something went wrong: ' + e.message); } } };
+  mpStatus('Connecting to matchmaking…'); const opened = await openBoth('otm-pg-' + gid, 'otmpoker1-g-' + gid, onMsg);
+  MP.channels = [opened.A, opened.B].filter(Boolean); if (!MP.channels.length) return mpStatus("Couldn't reach the matchmaking services." + NET_HELP);
+  mpStatus(`Looking for table ${code}…`); let knocks = 0;
+  const knock = () => { if (MP.role !== 'guest' || got) return; if (++knocks > 6) return mpStatus(`No table found with code ${code}. Check the code with your friend.` + NET_HELP);
+    for (const ch of MP.channels) ch.send(ch.name === 'A' ? hostAddr.A(code) : hostAddr.B(code), { k: 'knock', gid, from: ch.name === 'A' ? 'otm-pg-' + gid : 'otmpoker1-g-' + gid }); setTimeout(knock, 2500); };
+  knock();
+}
+const sendTo = (peer, o) => { try { if (peer && peer.dc && peer.dc.readyState === 'open') peer.dc.send(JSON.stringify(o)); } catch (e) {} };
+const toHost = (o) => { try { if (MP.dc && MP.dc.readyState === 'open') MP.dc.send(JSON.stringify(o)); } catch (e) {} };
+const broadcast = (o) => { for (const q of MP.peers) sendTo(q, o); };
+function mpReset() { closeChannels(); for (const q of MP.peers || []) try { q.pc.close(); } catch (e) {} try { MP.pc && MP.pc.close(); } catch (e) {} Object.assign(MP, { on: false, role: null, code: '', st: '', peers: [], pc: null, dc: null, wait: new Map(), acts: new Map(), log: [] }); }
+let soloG = null;
+function mpLeave(msg) {
+  const wasOn = MP.on; if (MP.role === 'host') broadcast({ t: 'bye' }); mpReset();
+  if (wasOn && soloG) { G = soloG; soloG = null; } H = null; busy = false; waitFn = null; LB = []; for (const p of G.players) Object.assign(p, { hole: [], said: '', win: false, hn: '', folded: false, bet: 0, total: 0 });
+  panel('pDeal'); $('#deal').hidden = false; render(); if (msg) say(msg); closeSheet();
+}
+// ---- host side ----
+function hostGot(peer, x) {
+  if (x.t === 'hello') { peer.name = String(x.name || 'Guest').slice(0, 16); lobbySheet(); }
+  else if (x.t === 're') { const w = MP.wait.get(x.rid); if (w && w.peer === peer) { MP.wait.delete(x.rid); w.res(x.data); } }
+  else if (x.t === 'act') { const a = MP.acts.get(peer); if (a) { MP.acts.delete(peer); a(x.a); } }
+}
+function mpPeerGone(peer) {
+  peer.open = false; for (const [rid, w] of MP.wait) if (w.peer === peer) { MP.wait.delete(rid); w.res(null); }
+  const a = MP.acts.get(peer); if (a) { MP.acts.delete(peer); a({ t: 'fold' }); }
+  const p = MP.on && G.players.find((q) => q.peer === peer); if (p) { p.gone = true; say(p.name + ' left the table.'); } else { MP.peers = MP.peers.filter((q) => q !== peer); lobbySheet(); }
+}
+function mpAsk(p, msg) { // ask one player's computer to do a step (the host's own seat runs it right here)
+  if (!p.peer) return Promise.resolve(cryptoHandle(msg));
+  if (!p.peer.open) return Promise.resolve(null);
+  return new Promise((res) => { const rid = ++MP.rid; MP.wait.set(rid, { peer: p.peer, res }); sendTo(p.peer, { ...msg, rid }); setTimeout(() => { if (MP.wait.has(rid)) { MP.wait.delete(rid); res(null); } }, 45000); });
+}
+function mpStart() {
+  if (MP.role !== 'host' || MP.on) return; const ready = MP.peers.filter((q) => q.open); if (!ready.length) return mpStatus('Wait for at least one friend to join.');
+  closeChannels(); MP.peers = ready; soloG = G;
+  G = { bots: 0, button: 0, nonce: 0, clientSeed: '', past: [], stats: { hands: 0, won: 0, biggest: 0, free: 0 },
+    players: [{ name: MP.name || 'Host', stack: START, bot: false }, ...ready.map((q) => ({ name: q.name, stack: START, bot: false, remote: true, peer: q }))] };
+  G.button = rint(G.players.length); MP.on = true; MP.mySeat = 0;
+  ready.forEach((q, i) => sendTo(q, { t: 'start', seat: i + 1 })); closeSheet(); panel('pDeal'); $('#deal').textContent = 'Deal the first hand'; mpBroadcast(); render(); say('Table ' + MP.code + ' is playing. You deal.');
+}
+function snapshot() {
+  const shownHole = (p) => (p.revealed ? p.hole.slice() : p.dealt && (H || p.hole.length) ? (p.hole.length ? [null, null] : []) : []);
+  return { t: 'state', hand: MP.hand, active: !!H, button: G.button, board: (H ? H.board : LB).slice(), turn: H ? (H.turn ?? -1) : -1, show: H ? !!H.show : false, cur: H ? H.cur : 0,
+    say: $('#say').textContent, pot: $('#pot').textContent,
+    players: G.players.map((p) => ({ name: p.name, stack: p.stack, bet: p.bet || 0, total: p.total || 0, folded: !!p.folded, allIn: !!p.allIn, dealt: !!p.dealt, said: p.said || '', win: !!p.win, hn: p.hn || '', gone: !!p.gone, revealed: !!p.revealed, hole: shownHole(p), bestCards: p.revealed && p.bestCards ? p.bestCards : null })) };
+}
+let bcT = 0; function mpBroadcast() { if (MP.on && MP.role === 'host') { clearTimeout(bcT); bcT = setTimeout(() => broadcast(snapshot()), 0); } }
+async function remoteTurn(p) {
+  const info = { toCall: H.cur - p.bet, cur: H.cur, minR: H.minR, bet: p.bet, stack: p.stack, mayRaise: p.mayRaise };
+  sendTo(p.peer, { t: 'turn', info }); say(p.name + ' is thinking…');
+  return new Promise((res) => { const done = (a) => { clearTimeout(t); res(a && ['fold', 'call', 'raise'].includes(a.t) ? { t: a.t, to: +a.to || 0 } : { t: 'fold' }); };
+    MP.acts.set(p.peer, done); const t = setTimeout(() => { if (MP.acts.get(p.peer) === done) { MP.acts.delete(p.peer); res(H.cur - p.bet > 0 ? { t: 'fold' } : { t: 'call' }); sendTo(p.peer, { t: 'timeout' }); } }, 90000); });
+}
+async function mpRevealAll(live) {
+  for (const p of live) { if (p.revealed) continue; const r = await mpAsk(p, { t: 'reveal' });
+    if (checkReveal(H.holeEnc[G.players.indexOf(p)], r)) { p.hole = r.cards.slice(); p.revealed = true; MP.log.push(`Hand ${MP.hand}: ${p.name} showed ${r.cards.map(cardName).join(' ')}, checked ✓`); broadcast({ t: 'shown', seat: G.players.indexOf(p), k: r.k, cards: r.cards }); }
+    else { p.folded = true; p.said = 'Cards failed the check'; MP.log.push(`Hand ${MP.hand}: ${p.name}'s cards did NOT check out, so their hand was folded ✗`); } }
+  H.revealedAll = true;
+}
+async function mpBoard(dealt, poss) {
+  let items = poss.map((pos) => ({ pos, owner: -1, v: H.deckEnc[pos] }));
+  for (const p of dealt) { const out = await mpAsk(p, { t: 'strip', items }); if (!out || out.length !== items.length) throw 'gone'; items = out; }
+  const ids = items.map((it) => CARDIDX.get(it.v)); if (ids.some((x) => x == null)) throw 'bad'; return ids;
+}
+async function mpStartHand() {
+  if (busy || H || MP.role !== 'host') return; busy = true; SEEN.clear(); say('');
+  for (const p of G.players) if (!p.gone && p.stack <= 0) { p.stack = START; p.said = 'Rebought ' + fmt(START); }
+  MP.hand++; H = { board: [], cur: 0, minR: BB, street: 0, show: false, holeEnc: {}, turn: -1 };
+  for (const p of G.players) Object.assign(p, { hole: [], holePos: [], bet: 0, total: 0, folded: false, allIn: false, acted: false, mayRaise: true, dealt: !p.gone && p.stack > 0, said: p.said && p.said.startsWith('Rebought') ? p.said : '', win: false, hn: '', revealed: false, bestCards: null });
+  const dealt = G.players.filter((p) => p.dealt);
+  if (dealt.length < 2) { H = null; busy = false; panel('pDeal'); say('Waiting for more players.'); render(); return; }
+  G.button = nextIdx(G.button, (p) => p.dealt);
+  const heads = dealt.length === 2, sbI = heads ? G.button : nextIdx(G.button, (p) => p.dealt), bbI = nextIdx(sbI, (p) => p.dealt);
+  panel('pWait'); $('#waitTxt').textContent = 'Shuffling: every player locks and scrambles the deck…'; $('#banner').className = ''; render();
+  try {
+    for (const p of dealt) if ((await mpAsk(p, { t: 'kx', hand: MP.hand })) !== 'ok') throw 'gone';
+    let deck = CARD.map((v) => v.toString(16));
+    for (const p of dealt) { deck = await mpAsk(p, { t: 'shuffle', deck }); if (!deck || deck.length !== 52 || new Set(deck).size !== 52) throw 'gone'; }
+    H.deckEnc = deck; let pos = 0;
+    put(G.players[sbI], SB); G.players[sbI].said = 'Small blind'; put(G.players[bbI], BB); G.players[bbI].said = 'Big blind'; H.cur = BB;
+    $('#waitTxt').textContent = 'Dealing…';
+    for (let rr = 0; rr < 2; rr++) { let i = sbI; for (let k = 0; k < dealt.length; k++) { G.players[i].holePos.push(pos++); i = nextIdx(i, (q) => q.dealt); } }
+    let items = dealt.flatMap((p) => p.holePos.map((ps) => ({ pos: ps, owner: G.players.indexOf(p), v: deck[ps] })));
+    for (const p of dealt) { const out = await mpAsk(p, { t: 'strip', items }); if (!out || out.length !== items.length) throw 'gone'; items = out; }
+    for (const p of dealt) { const seat = G.players.indexOf(p), mine = items.filter((it) => it.owner === seat); H.holeEnc[seat] = mine.map((it) => it.v);
+      if ((await mpAsk(p, { t: 'hole', items: mine })) !== 'ok') throw 'bad'; p.hole = p.peer ? [null, null] : MP.myHole.slice(); render(); await sleep(120); }
+    broadcast({ t: 'holeEnc', hand: MP.hand, enc: H.holeEnc }); H.pos = pos;
+    await betting(nextIdx(bbI, (q) => q.dealt));
+    for (const [n, label] of [[3, 'Flop'], [1, 'Turn'], [1, 'River']]) {
+      if (G.players.filter(inHand).length < 2) break;
+      newStreet(); const ps = Array.from({ length: n }, (_, k) => H.pos + k); H.pos += n; $('#waitTxt').textContent = 'Unlocking the ' + label.toLowerCase() + '…';
+      H.board.push(...(await mpBoard(dealt, ps))); H.street++; say(label); render(); await sleep(450);
+      if (G.players.filter(canAct).length >= 2) await betting(nextIdx(G.button, canAct));
+      else { if (!H.revealedAll) await mpRevealAll(G.players.filter(inHand)); H.show = true; render(); await sleep(700); }
+    }
+    await showdown();
+  } catch (e) {
+    for (const p of G.players) { p.stack += p.total || 0; p.bet = 0; p.total = 0; } H = null; busy = false;
+    say("Hand cancelled: a player dropped out or a card didn't check out. All bets were returned."); panel('pDeal'); $('#deal').textContent = 'Deal next hand'; render();
+  }
+}
+// ---- guest side ----
+let lastHand = -1;
+function guestGot(x) {
+  if (x.rid) { Promise.resolve(cryptoHandle(x)).then((data) => toHost({ t: 're', rid: x.rid, data })); return; }
+  if (x.t === 'start') { soloG = G; MP.on = true; MP.mySeat = x.seat; closeSheet(); panel('pWait'); $('#waitTxt').textContent = 'Waiting for the host to deal…'; return; }
+  if (x.t === 'state') return guestApply(x);
+  if (x.t === 'holeEnc' && x.hand === MP.hand) { MP.holeEnc = x.enc; return; }
+  if (x.t === 'shown') { const ok = checkReveal(MP.holeEnc[x.seat], x); MP.log.push(`Hand ${MP.hand}: seat ${x.seat + 1} showed ${(x.cards || []).map(cardName).join(' ')}, ${ok ? 'checked ✓' : 'did NOT check out ✗'}`); if (!ok) say('Warning: a revealed hand did not match what was dealt.'); return; }
+  if (x.t === 'turn') return guestTurn(x.info);
+  if (x.t === 'banner') return banner(String(x.b || ''), String(x.s || ''));
+  if (x.t === 'timeout') { waitFn = null; panel('pWait'); $('#waitTxt').textContent = 'Time ran out for your turn.'; return; }
+  if (x.t === 'bye') mpLeave('The host closed the table.');
+}
+function guestApply(st) {
+  const n = st.players.length, me = MP.mySeat, rot = (v) => (v + me) % n;
+  if (st.hand !== lastHand) { lastHand = st.hand; SEEN.clear(); }
+  G.players = st.players.map((_, v) => { const q = { ...st.players[rot(v)] }; if (v === 0 && !q.revealed && MP.hand === st.hand && MP.myHole.length && q.dealt) q.hole = MP.myHole.slice(); return q; });
+  G.button = (st.button - me + n) % n; LB = st.board;
+  H = st.active ? { board: st.board, turn: st.turn >= 0 ? (st.turn - me + n) % n : -1, show: st.show, cur: st.cur } : null;
+  render(); $('#pot').textContent = st.pot; say(st.say);
+  if (!st.active && !waitFn) { panel('pWait'); $('#waitTxt').textContent = 'Waiting for the host to deal…'; }
+  else if (st.active && !waitFn) { panel('pWait'); $('#waitTxt').textContent = st.turn >= 0 && st.turn !== me ? st.players[st.turn].name + ' is thinking…' : 'Playing…'; }
+}
+function guestTurn(info) {
+  const p = G.players[0]; if (!H) return; H.cur = info.cur; H.minR = info.minR;
+  const toCall = info.toCall, canR = info.mayRaise && info.stack > toCall;
+  $('#bCall').textContent = toCall <= 0 ? 'Check' : toCall >= info.stack ? 'All-in ' + fmt(info.stack) : 'Call ' + fmt(toCall);
+  $('#raiseRow').hidden = $('#bRaise').hidden = !canR;
+  const min = Math.min(info.cur + info.minR, info.bet + info.stack), max = info.bet + info.stack, sl = $('#amt');
+  sl.min = min; sl.max = max; sl.step = 10; sl.value = min; sl.dataset.min = min; syncRaise(); panel('pAct'); showOdds(p);
+  waitFn = (a) => toHost({ t: 'act', a });
+}
+// ---- sheets ----
+function lobbySheet() {
+  const host = MP.role === 'host', list = host ? [{ name: (MP.name || 'Host') + ' (you, host)', open: true }, ...MP.peers] : [];
+  openSheet(host ? 'Your table' : 'Join a table', host ? `
+    ${MP.code ? `<span class="lab">Room code: tell your friends to open Fair Poker, tap ☰ → Join, and type it</span><div style="font:56px var(--num);letter-spacing:.15em;text-align:center;color:var(--gold)">${MP.code}</div>` : ''}
+    <h3>Players (${list.length} of 6)</h3><ul>${list.map((q) => `<li>${esc(q.name)}${q.open ? '' : ' (connecting…)'}</li>`).join('')}</ul>
+    <button class="sbtn" id="mpGo" ${MP.peers.some((q) => q.open) ? '' : 'disabled'}>Start the game</button><button class="sbtn" id="mpCancel">Cancel</button><p id="mpStatus">${esc(MP.st || '')}</p>`
+    : `<span class="lab">Room code from the host</span><input type="text" id="mpCode" maxlength="4" autocomplete="off" spellcheck="false" style="font-size:28px;letter-spacing:.3em;text-transform:uppercase;text-align:center">
+    <button class="sbtn" id="mpJoinGo">Join</button><button class="sbtn" id="mpCancel">Cancel</button><p id="mpStatus">${esc(MP.st || '')}</p>`);
+}
+// ---- console command: peek at the bots' cards (solo games only) ----
+window.peek = () => {
+  if (MP.on) { console.log("%cIn multiplayer, other players' cards never reach your computer in a form it can read: each one stays locked with its owner's key until showdown. So there's nothing to peek at.", 'font-weight:bold'); return; }
+  if (!H) { console.log('No hand in progress. Deal one, then type peek()'); return; }
+  const rows = G.players.filter((q) => q.bot && q.dealt).map((q) => ({ name: q.name, cards: q.hole.map(cardName).join(' '), status: q.folded ? 'folded' : 'in', 'win chance now': Math.round(equity(q.hole, H.board, G.players.filter(inHand).length - 1, 300) * 100) + '%' }));
+  console.table(rows); return rows.map((x) => x.name + ': ' + x.cards).join(' | ');
+};
+console.log('%cFair Poker: playing solo? Type peek() to see the bots\' cards.', 'color:#9fe8a0');
 
 /* ================= Sheets ================= */
 function openSheet(t, html) { $('#shTitle').textContent = t; $('#shBody').innerHTML = html; $('#sheet').classList.add('on'); }
 const closeSheet = () => $('#sheet').classList.remove('on');
 function fairSheet() {
+  if (MP.on) return openSheet('Fair play check', `<p>This table uses <b>mental poker</b>, so nobody can see or choose anyone else's cards: not the host, not the other players, and not someone using the developer tools.</p>
+  <ol><li><b>Shuffle:</b> the deck goes around the table. Every player locks each card with their own secret key (1024-bit commutative encryption) and scrambles the order with their device's secure random generator. Even if everyone else cheated, one honest shuffle keeps the deck random.</li>
+  <li><b>Your cards:</b> every other player removes their lock. Yours stays on, so only your device can read them. Your device refuses to unlock its own cards, or any card twice, so nobody can trick it into giving yours away.</li>
+  <li><b>Board cards:</b> everyone removes their lock, so everyone sees them together.</li>
+  <li><b>Showdown:</b> players still in reveal their key, and every device checks their cards against what was dealt.</li></ol>
+  <h3>Checks this session</h3>${MP.log.length ? `<div class="hands">${MP.log.slice(-40).map(esc).join('<br>')}</div>` : '<p>Showdown checks will show up here.</p>'}
+  <p>Bots don't play at multiplayer tables, and the solo seed system isn't needed here.</p>`);
   openSheet('Fair play check', `
   <p>Nobody can choose the cards: not this game, not the bots, and not you. Every hand's shuffle mixes two seeds, and the game's seed is locked in before yours is used.</p>
   <h3>Right now</h3>
@@ -393,7 +657,11 @@ async function checkSeries(i) {
 }
 function menuSheet() { const s = G.stats;
   openSheet('Table', `<div class="grid"><div><b>${fmt(s.hands)}</b><span>Hands</span></div><div><b>${fmt(s.won)}</b><span>Won</span></div><div><b>+${fmt(s.biggest)}</b><span>Biggest win</span></div></div>
-  <h3>Players at the table</h3><p>${[1, 2, 3, 4, 5].map((k) => `<button class="sbtn" data-bots="${k}" ${H ? 'disabled' : ''} aria-pressed="${G.bots === k}">${k} bot${k > 1 ? 's' : ''}${G.bots === k ? ' ✓' : ''}</button>`).join('')}</p>
+  <h3>Play with friends</h3>${MP.on ? `<p>You're at table <b>${esc(MP.code)}</b>.</p><button class="sbtn" id="mpLeave">Leave the table</button>` : MP.role ? `<p><button class="sbtn" id="mpLobby">Back to the table lobby</button></p>` : `
+  <span class="lab">Your name</span><input type="text" id="mpName" maxlength="16" value="${esc(MP.name)}" autocomplete="off" placeholder="Your name">
+  <p><button class="sbtn" id="mpHostB" ${H ? 'disabled' : ''}>Host a table</button><button class="sbtn" id="mpJoinB" ${H ? 'disabled' : ''}>Join a table</button></p>
+  <p style="font-size:13px">2 to 6 players, each on their own device, with a 4-letter room code. Uses mental poker, so nobody (not even the host) can see your cards. Works on the OTM ARCADE site.</p>`}
+  <h3>Bots</h3><p>${[1, 2, 3, 4, 5].map((k) => `<button class="sbtn" data-bots="${k}" ${H || MP.on ? 'disabled' : ''} aria-pressed="${G.bots === k}">${k} bot${k > 1 ? 's' : ''}${G.bots === k ? ' ✓' : ''}</button>`).join('')}</p>
   <h3>Rules</h3><ul><li>No-limit Texas Hold'em, blinds ${SB} / ${BB}. Everyone starts with ${fmt(START)} play chips. Chips are play money and can't be bought or cashed out.</li>
   <li>A raise must be at least as big as the last raise. A short all-in doesn't reopen raising.</li><li>Best five cards from your two plus the five on the board. Ties split the pot.</li></ul>
   <h3>Hand ranks, best to worst</h3><p>Straight flush, Four of a kind, Full house, Flush, Straight, Three of a kind, Two pair, Pair, High card.</p>
@@ -402,7 +670,7 @@ function menuSheet() { const s = G.stats;
 function freeSheet() { openSheet('Out of chips?', '<p>Chips here are just for fun and can never be bought or cashed out. Here are some more.</p><button class="sbtn" id="claim">Get 2,000 free chips</button>'); }
 
 /* ================= Wiring ================= */
-$('#deal').onclick = () => { if (G.players[0].stack <= 0) return freeSheet(); startHand(); };
+$('#deal').onclick = () => { if (MP.on) return MP.role === 'host' ? mpStartHand() : null; if (G.players[0].stack <= 0) return freeSheet(); startHand(); };
 $('#bFold').onclick = () => you('fold'); $('#bCall').onclick = () => you('call'); $('#bRaise').onclick = () => you('raise', +$('#amt').value);
 $('#amt').oninput = syncRaise;
 $('#raiseRow').addEventListener('click', (e) => { const b = e.target.closest('[data-p]'); if (!b || !H) return; const p = G.players[0], s = $('#amt'), pot = potTotal() + (H.cur - p.bet);
@@ -414,6 +682,12 @@ $('#fairBtn').onclick = fairSheet; $('#menuBtn').onclick = menuSheet; $('#shClos
 $('#sheet').addEventListener('click', async (e) => {
   if (e.target.id === 'sheet') return closeSheet();
   const t = e.target;
+  if (t.id === 'mpHostB' || t.id === 'mpJoinB') { const nm = $('#mpName').value.trim(); if (!nm) { $('#mpName').focus(); $('#mpName').placeholder = 'Type a name first'; return; } MP.name = nm; try { localStorage.setItem(KEY + '.name', nm); } catch (er) {} if (t.id === 'mpHostB') mpHost(); else { mpReset(); MP.role = 'guest'; lobbySheet(); MP.role = null; setTimeout(() => $('#mpCode') && $('#mpCode').focus(), 50); } return; }
+  if (t.id === 'mpJoinGo') { mpJoin($('#mpCode').value); return; }
+  if (t.id === 'mpLobby') { lobbySheet(); return; }
+  if (t.id === 'mpGo') { mpStart(); return; }
+  if (t.id === 'mpCancel') { mpReset(); closeSheet(); return; }
+  if (t.id === 'mpLeave') { mpLeave('You left the table.'); return; }
   if (t.id === 'csSave' && !H) { const v = $('#cs').value.trim(); if (v) { G.clientSeed = v; save(); fairSheet(); } }
   if (t.id === 'csRand' && !H) { G.clientSeed = rand32().slice(0, 16); save(); fairSheet(); }
   if (t.id === 'rotate' && !H) { endSeries(); await newSeries(); fairSheet(); checkSeries(G.past.length - 1); }
