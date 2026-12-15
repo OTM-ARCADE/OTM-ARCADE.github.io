@@ -23830,6 +23830,7 @@ console.log('%cOTM Stickmen loaded! Type stickman.overlay() to fight on the webs
     { g: 'ds', v: 'v1.1', t: 'Overlay DS', n: ['Now works on sites with Trusted Types, like Google Docs'] },
     { g: 'ds', v: 'v1.0', t: 'Overlay DS', n: ['New: a Nintendo DS emulator window (EmulatorJS) that runs on the page or pasted into the console', 'Load your own .nds game (no games included). Click the bottom screen to touch it', 'Pick DeSmuME (no BIOS needed) or melonDS', 'It loads the emulator from the internet, so strict sites (and the Claude version of this site) block it. Use the GitHub site'] },
     { g: 'utmod', v: 'v1.0', t: 'Undertale Mod Menu', n: ['New on the site: a mod menu for Undertale on PC. Press TAB in the game', 'Sprint by holding X or Shift, at 2X or 3X speed. It stops at walls', 'Play as your own character from almost any sprite sheet, and switch back to Frisk any time', 'The download has the mod, a test character, a sprite sheet guide and full install steps'] },
+    { g: 'poker', v: 'v1.2', t: 'Lounge look', n: ['New art style to match Fair Blackjack: a cel-shaded red-and-black lounge with curtains, ink outlines and gold trim', 'Red felt table, cream cards with red backs, and chunky two-tone buttons'] },
     { g: 'poker', v: 'v1.1', t: 'Fair Poker', n: ['New: play with 2 to 6 friends online. Open ☰ → Play with friends, host a table, and share the 4-letter room code', 'Uses mental poker: every player locks the deck with their own secret key, so nobody (not even the host) can see your cards until showdown, and every shown hand is checked', 'New console command: type peek() in the console to see the bots\' cards'] },
     { g: 'poker', v: 'v1.0', t: 'Fair Poker', n: ['New: no-limit Texas Hold\'em against 1 to 5 bots, with play-money chips', 'Provably fair: the game seals its seed before your seed is mixed in, and revealed seeds let you re-check every card of every hand', 'Bots only get their own two cards and the public table; their bluffs never touch the deck', 'No rake, side pots and odd chips by the standard rules, and an Odds button for your win chance'] },
     { g: 'bj', v: 'v2.4', t: 'Faster climb', n: ['The minimum bet now goes up every 3 hands instead of every 10', 'Cool Table now pushes each raise back 2 hands'] },
@@ -23935,7 +23936,7 @@ console.log('%cOTM Stickmen loaded! Type stickman.overlay() to fight on the webs
     mori: { title: 'Moribund', ver: 'v0.1', code: '' },
     lines: { title: '/open line engine', ver: 'v1.1', code: '' },
     utmod: { title: 'Undertale Mod Menu', ver: 'v1.0', code: '' },
-    poker: { title: 'Fair Poker', ver: 'v1.1', code: '// Fair Poker is a page game, so there is no console code.\n// Play it on the OTM ARCADE site: https://otm-arcade.github.io/fair-poker.html' },
+    poker: { title: 'Fair Poker', ver: 'v1.2', code: '// Fair Poker is a page game, so there is no console code.\n// Play it on the OTM ARCADE site: https://otm-arcade.github.io/fair-poker.html' },
     bj: { title: 'Fair Blackjack', ver: 'v2.4', code: '// Fair Blackjack is a page game, so there is no console code.\n// Play it on the OTM ARCADE site: https://otm-arcade.github.io/fair-blackjack.html' },
     accel: { title: 'Particle Accelerator', ver: 'v1.1', code: '// Particle Accelerator is a 3D page game, so there is no console code.\n// Play it on the OTM ARCADE site: https://otm-arcade.github.io/particle-accelerator.html' },
     dry: { title: 'Dry Wall', ver: 'v1.1', code: $('otm-dry-code').textContent.replace(/^\n/, '') },
@@ -23978,7 +23979,7 @@ console.log('%cOTM Stickmen loaded! Type stickman.overlay() to fight on the webs
     else { $('creator-msg').className = 'bad'; $('creator-msg').textContent = 'wrong code'; }
   };
   creatorMsg();
-  const LATEST = { stick: 'v12.4', mono: 'v2.2', gba: 'v1.0', snes: 'v1.0', mori: 'v0.1', lines: 'v1.1', speed: 'v3.2', calc: 'v1.2', anim: 'v2.0', stomp: 'v1.8', dry: 'v1.1', accel: 'v1.1', bj: 'v2.4', poker: 'v1.1', ds: 'v1.7', psp: 'v1.3', leave: 'v1.0', edit: 'v1.1' };
+  const LATEST = { stick: 'v12.4', mono: 'v2.2', gba: 'v1.0', snes: 'v1.0', mori: 'v0.1', lines: 'v1.1', speed: 'v3.2', calc: 'v1.2', anim: 'v2.0', stomp: 'v1.8', dry: 'v1.1', accel: 'v1.1', bj: 'v2.4', poker: 'v1.2', ds: 'v1.7', psp: 'v1.3', leave: 'v1.0', edit: 'v1.1' };
   let current = null;
   const toast = (msg) => { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 1800); };
 
