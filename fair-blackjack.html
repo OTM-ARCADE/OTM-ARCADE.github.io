@@ -356,7 +356,7 @@ let S={bal:START,bet:0,lastBet:10,stats:{hands:0,won:0,lost:0,push:0,bj:0,best:0
 const G=()=>S.rog;
 const has=id=>G().legacy.filter(x=>x===id).length+G().runPU.filter(x=>x===id).length;
 const MIN=()=>{const step=10+5*has('heat'),t=Math.floor(G().hands/step);return t<TIERS.length?TIERS[t]:Math.round(TIERS[TIERS.length-1]*1.4**(t-TIERS.length+1)/100)*100};
-const MAX=()=>Math.max(5000,MIN()*50);
+const MAX=()=>Infinity; // no table limit: bet as much as you have
 let R={phase:'bet',dealer:[],hands:[],active:0,ins:0},busy=false;
 function save(){try{const sh=S.shoe;localStorage.setItem(KEY,JSON.stringify({...S,bet:0,shoe:{no:sh.no,seed:sh.seed,commit:sh.commit,pos:sh.pos,log:sh.log}}))}catch(e){}}
 function load(){let d=null;try{d=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
