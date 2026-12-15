@@ -297,7 +297,7 @@ const $=s=>document.querySelector(s);
 const RANKS=['A','2','3','4','5','6','7','8','9','10','J','Q','K'],SUITS=['♠','♥','♦','♣'];
 const DECKS=6,NC=DECKS*52,CUT=234,KEY='bjrogue.v1',START=500;
 /* ---------- Roguelike rules ----------
-   A run starts with 500 chips. The minimum bet climbs every 10 hands. You FAIL when you can't afford the minimum bet.
+   A run starts with 500 chips. The minimum bet climbs every 3 hands. You FAIL when you can't afford the minimum bet.
    Fail = pick a LEGACY power-up (kept across runs until 5 failed runs in a row don't beat your record).
    Every 20 hands = pick a RUN power-up (lost when the run fails).
    Power-ups change rules and payouts only. They never touch the shuffle, so every shoe stays verifiable. */
@@ -314,7 +314,7 @@ const PU={
   push:{n:'Push Bonus',d:'Ties pay you half your bet as a win.',max:1},
   hot:{n:'Hot Streak',d:'Each win in a row pays 10% more, up to +50%.',max:2},
   insur:{n:'Sure Thing',d:'Insurance pays 3 to 1 instead of 2 to 1.',max:1},
-  heat:{n:'Cool Table',d:'The minimum bet rises 5 hands later each time.',max:2},
+  heat:{n:'Cool Table',d:'The minimum bet rises 2 hands later each time.',max:2},
   revive:{n:'Second Chance',d:'The first time you would fail this run, get 4x the minimum bet instead.',max:1},
   t21:{n:'Twenty-One Bonus',d:'Any 21 that isn\'t Blackjack pays 2 to 1.',max:1},
   double:{n:'Double Anytime',d:'Double down on any hand, not just your first two cards.',max:1},
@@ -355,7 +355,7 @@ let S={bal:START,bet:0,lastBet:10,stats:{hands:0,won:0,lost:0,push:0,bj:0,best:0
   rog:{run:1,hands:0,peak:START,record:0,legacy:[],runPU:[],failStreak:0,shield:0,revived:false,streak:0,pick:null}};
 const G=()=>S.rog;
 const has=id=>G().legacy.filter(x=>x===id).length+G().runPU.filter(x=>x===id).length;
-const MIN=()=>{const step=10+5*has('heat'),t=Math.floor(G().hands/step);return t<TIERS.length?TIERS[t]:Math.round(TIERS[TIERS.length-1]*1.4**(t-TIERS.length+1)/100)*100};
+const MIN=()=>{const step=3+2*has('heat'),t=Math.floor(G().hands/step);return t<TIERS.length?TIERS[t]:Math.round(TIERS[TIERS.length-1]*1.4**(t-TIERS.length+1)/100)*100};
 const MAX=()=>Infinity; // no table limit: bet as much as you have
 let R={phase:'bet',dealer:[],hands:[],active:0,ins:0},busy=false;
 function save(){try{const sh=S.shoe;localStorage.setItem(KEY,JSON.stringify({...S,bet:0,shoe:{no:sh.no,seed:sh.seed,commit:sh.commit,pos:sh.pos,log:sh.log}}))}catch(e){}}
@@ -514,7 +514,7 @@ function finish(){
   if(has('interest')){const i=Math.min(Math.floor(S.bal*.02*has('interest')),MIN()*5);if(i>0)S.bal+=i}
   if(has('comp')&&g.hands%5===0){const c=MIN()*2*has('comp');S.bal+=c;toast(`Comp chips: +${fmt(c)}`)}
   g.peak=Math.max(g.peak,S.bal);
-  const oldMin=TIERS[0],hot=g.hands%(10+5*has('heat'))===0;
+  const oldMin=TIERS[0],hot=g.hands%(3+2*has('heat'))===0;
   R.phase='bet';S.bet=Math.min(Math.max(S.lastBet,MIN()),S.bal-S.bal%5);if(S.bet<MIN())S.bet=0;save();bar('betbar');render();
   const one=R.hands.length===1?R.hands[0]:null,sub=net>0?`+${fmt(net)} chips`:net<0?`−${fmt(-net)} chips`:'Bet returned';
   if(one&&one.res==='bj')banner('Blackjack!',sub);
@@ -593,7 +593,7 @@ function statSheet(){const s=S.stats,g=G(),wr=s.hands?Math.round(s.won/s.hands*1
   <h3>Your power-ups</h3>${g.legacy.length||g.runPU.length?`<ul>${lst(g.legacy,'legacy')}${lst(g.runPU,'run')}</ul>`:'<p class="muted">None yet.</p>'}
   <h3>How a run works</h3>
   <ul><li>Every run starts with ${fmt(START)} chips. Your score is the most chips you had at once.</li>
-  <li>The minimum bet climbs every ${10+5*has('heat')} hands: ${TIERS.slice(0,7).map(fmt).join(', ')}, and on up.</li>
+  <li>The minimum bet climbs every ${3+2*has('heat')} hands: ${TIERS.slice(0,7).map(fmt).join(', ')}, and on up.</li>
   <li><b>Failing</b> means you can't afford the minimum bet. The run ends.</li>
   <li>When you fail, you pick a <b>legacy</b> power-up. You keep those until 5 runs in a row fail without beating your record.</li>
   <li>Every 20 hands you pick a <b>run</b> power-up. You lose those when the run fails.</li>
