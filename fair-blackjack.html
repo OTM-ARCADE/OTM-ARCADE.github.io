@@ -444,7 +444,7 @@ function renderChips(){const lo=ALLCHIPS.findIndex(c=>c.v*4>=MIN()),set=ALLCHIPS
 function hiLo(){let n=0;const hidden=new Set(R.dealer.filter(c=>c.down).map(c=>c.id));let skip=hidden.size;
   for(let i=S.shoe.log.length-1;i>=0;i--){const id=S.shoe.log[i];if(skip&&hidden.has(id)){skip--;continue}const v=val(id);n+=v>=2&&v<=6?1:v===10||v===1?-1:0}return n}
 function renderRun(){const g=G();
-  $('#tp1').textContent=has('bj2')?'BLACKJACK PAYS 2 TO 1':'BLACKJACK PAYS 3 TO 2';$('#tp2').textContent=has('s17')?'Dealer Stands on Soft 17':'Dealer Must Hit on Soft 17';$('#tp3').textContent=has('insur')?'INSURANCE PAYS 3 TO 1':'INSURANCE PAYS 2 TO 1';$('#runTop').textContent=`Run ${g.run} · Hand ${g.hands+1}`;$('#runSub').textContent=`Min bet ${fmt(MIN())} · Best ${fmt(g.record)}`;
+  $('#tp1').textContent=has('bj2')?'BLACKJACK PAYS 2 TO 1':'BLACKJACK PAYS 3 TO 2';$('#tp2').textContent=has('s17')?'Dealer Stands on Soft 17':'Dealer Must Hit on Soft 17';$('#tp3').textContent=has('insur')?'INSURANCE PAYS 3 TO 1':'INSURANCE PAYS 2 TO 1';$('#runTop').textContent=`Run ${g.run} · Hand ${g.hands+1}`;$('#runSub').textContent=`Min bet ${fmt(MIN())} · Best ${fmt(Math.max(g.record,g.peak))}`;
   const list=[...new Set(g.legacy)].map(id=>['legacy',id]).concat([...new Set(g.runPU)].map(id=>['run',id]));
   $('#pus').innerHTML=list.map(([k,id])=>{const n=k==='legacy'?g.legacy.filter(x=>x===id).length:g.runPU.filter(x=>x===id).length;
     return `<span class="pu ${k}" title="${PU[id].d}">${PU[id].n}${n>1?' x'+n:''}${id==='shield'&&g.shield?' ('+g.shield+' left)':''}</span>`}).join('')}
@@ -517,6 +517,7 @@ function finish(){
   g.hands++;
   if(has('interest')){const i=Math.min(Math.floor(S.bal*.01),MIN());if(i>0)S.bal+=i}
   if(has('comp')&&g.hands%10===0){const c=MIN();S.bal+=c;toast(`Comp chips: +${fmt(c)}`)}
+  if(S.bal>g.peak&&g.peak<=g.record&&S.bal>g.record&&g.record>0)toast(`New record: ${fmt(S.bal)} chips!`,2500);
   g.peak=Math.max(g.peak,S.bal);
   const oldMin=TIERS[0],hot=g.hands%(3+2*has('heat'))===0;
   R.phase='bet';S.bet=Math.min(Math.max(S.lastBet,MIN()),S.bal-S.bal%5);if(S.bet<MIN())S.bet=0;save();bar('betbar');render();
@@ -593,7 +594,7 @@ function statSheet(){const s=S.stats,g=G(),wr=s.hands?Math.round(s.won/s.hands*1
   const lst=(arr,k)=>[...new Set(arr)].map(id=>`<li><span class="tagl ${k}">${k==='legacy'?'Legacy':'Run'}</span><b>${PU[id].n}</b>${arr.filter(x=>x===id).length>1?' x'+arr.filter(x=>x===id).length:''}: ${PU[id].d}</li>`).join('');
   openSheet('Run & power-ups',`
   <div class="grid"><div><b>${fmt(g.run)}</b><span>Run</span></div><div><b>${fmt(g.hands)}</b><span>Hands this run</span></div><div><b>${fmt(MIN())}</b><span>Minimum bet</span></div>
-  <div><b>${fmt(g.peak)}</b><span>Peak this run</span></div><div><b>${fmt(g.record)}</b><span>Record</span></div><div><b>${g.failStreak}/5</b><span>Fails since record</span></div></div>
+  <div><b>${fmt(g.peak)}</b><span>Peak this run</span></div><div><b>${fmt(Math.max(g.record,g.peak))}</b><span>Record</span></div><div><b>${g.failStreak}/5</b><span>Fails since record</span></div></div>
   <h3>Your power-ups</h3>${g.legacy.length||g.runPU.length?`<ul>${lst(g.legacy,'legacy')}${lst(g.runPU,'run')}</ul>`:'<p class="muted">None yet.</p>'}
   <h3>How a run works</h3>
   <ul><li>Every run starts with ${fmt(START)} chips. Your score is the most chips you had at once.</li>
