@@ -308,8 +308,8 @@ const PU={
   surrender:{n:'White Flag',d:'Surrender a fresh hand to get half your bet back.',max:1},
   charlie:{n:'Five-Card Charlie',d:'Five cards without busting wins automatically.',max:1},
   shield:{n:'Bust Shield',d:'Your next 3 busts only cost half the bet.',max:3},
-  interest:{n:'Piggy Bank',d:'Earn 2% interest after every hand (up to 5x the minimum bet).',max:3},
-  comp:{n:'Comp Chips',d:'Every 5 hands the house gives you 2x the minimum bet.',max:3},
+  interest:{n:'Piggy Bank',d:'Earn 1% interest after every hand (up to 1 minimum bet). Lasts this run only.',max:1,runOnly:1},
+  comp:{n:'Comp Chips',d:'Every 10 hands the house gives you 1 minimum bet. Lasts this run only.',max:1,runOnly:1},
   s17:{n:'Soft Dealer',d:'The dealer stands on soft 17, which is better for you.',max:1},
   push:{n:'Push Bonus',d:'Ties pay you half your bet as a win.',max:1},
   hot:{n:'Hot Streak',d:'Each win in a row pays 10% more, up to +50%.',max:2},
@@ -362,6 +362,10 @@ function save(){try{const sh=S.shoe;localStorage.setItem(KEY,JSON.stringify({...
 function load(){let d=null;try{d=JSON.parse(localStorage.getItem(KEY)||'null')}catch(e){}
   if(!d||!d.shoe)return false;
   Object.assign(S,{bal:d.bal|0,lastBet:d.lastBet||10,stats:Object.assign(S.stats,d.stats||{}),past:d.past||[],pending:d.pending|0,rog:Object.assign(S.rog,d.rog||{})});
+  {const g=S.rog,cut=(arr,legacy)=>{const n={};return(arr||[]).filter(id=>PU[id]&&!(legacy&&PU[id].runOnly)&&(n[id]=(n[id]||0)+1)<=PU[id].max)};
+   const before=(g.legacy||[]).length+(g.runPU||[]).length;g.legacy=cut(g.legacy,true);g.runPU=cut(g.runPU,false);
+   const L={};g.runPU=g.runPU.filter(id=>(L[id]=(L[id]||0)+1)+g.legacy.filter(x=>x===id).length<=PU[id].max);
+   if(g.legacy.length+g.runPU.length<before)setTimeout(()=>toast('Comp Chips and Piggy Bank were too strong, so they changed. Your extra copies were removed.',4500),600)}
   const sh=d.shoe;if(hex(sha256(sh.seed))!==sh.commit)return false;
   S.shoe={...sh,order:shuffleFrom(sh.seed)};
   if(S.pending>0){S.bal+=S.pending;const p=S.pending;S.pending=0;setTimeout(()=>toast(`Last hand was interrupted. Your ${fmt(p)} chips were returned; its cards stay burned.`),400)}
@@ -511,8 +515,8 @@ function finish(){
   S.bal+=back;S.pending=0;st.net+=net;if(net>st.best)st.best=net;
   // the run moves on: interest, comps, then the table heats up
   g.hands++;
-  if(has('interest')){const i=Math.min(Math.floor(S.bal*.02*has('interest')),MIN()*5);if(i>0)S.bal+=i}
-  if(has('comp')&&g.hands%5===0){const c=MIN()*2*has('comp');S.bal+=c;toast(`Comp chips: +${fmt(c)}`)}
+  if(has('interest')){const i=Math.min(Math.floor(S.bal*.01),MIN());if(i>0)S.bal+=i}
+  if(has('comp')&&g.hands%10===0){const c=MIN();S.bal+=c;toast(`Comp chips: +${fmt(c)}`)}
   g.peak=Math.max(g.peak,S.bal);
   const oldMin=TIERS[0],hot=g.hands%(3+2*has('heat'))===0;
   R.phase='bet';S.bet=Math.min(Math.max(S.lastBet,MIN()),S.bal-S.bal%5);if(S.bet<MIN())S.bet=0;save();bar('betbar');render();
@@ -529,7 +533,7 @@ function finish(){
   else if(g.hands%20===0)setTimeout(()=>offerPick('run'),1700)}
 
 /* ---------- Power-up picks and failing ---------- */
-function options(kind){const g=G(),pool=Object.keys(PU).filter(id=>has(id)<PU[id].max&&(kind==='fail'||!PU[id].legacyOnly)),out=[];
+function options(kind){const g=G(),pool=Object.keys(PU).filter(id=>has(id)<PU[id].max&&(kind==='fail'?!PU[id].runOnly:!PU[id].legacyOnly)),out=[];
   while(out.length<3&&pool.length)out.push(pool.splice(Math.floor(Math.random()*pool.length),1)[0]);return out}
 function offerPick(kind,msg){const g=G();g.pick={kind,opts:options(kind),msg:msg||''};if(!g.pick.opts.length){g.pick=null;return}save();pickSheet()}
 function pickSheet(){const g=G(),p=g.pick;if(!p)return;
