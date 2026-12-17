@@ -233,7 +233,7 @@ footer .game:last-child:nth-child(odd) { grid-column: 1 / -1; }
       <p class="site-note" id="anim-note" hidden><b>OTM Stick Animator</b> is a Roblox-style animation editor for stick figures, in 2D or in 3D (the 3D mode works like Eclipse, with a camera you can animate). Drag the joints to pose, the timeline makes keyframes, and each key gets an easing style (Sine, Bounce, Elastic…). Press <b>▶ Open the animator</b>, or copy the code and paste it into the console on any site (Esc closes it). It opens with a walk cycle, and has starter animations, onion skin, mirror, and video export.</p>
       <p class="site-note" id="lines-note" hidden><b>/open line engine</b> uses your webcam to track your hands. Press <b>▶ Play</b>, then <b>Turn on camera</b> and allow it. Keys: 1 strings · 2 window · 3 laser · 4 all · F filter · S skeleton · C customize how everything looks. The video stays on your computer. School computers might block the camera.</p>
       <p class="site-note" id="speed-note" hidden><b>Godspeed 💤 Good Try</b> is a 3D movement game. Press <b>▶ Play</b> (or copy the code and paste it into the console on any site), click the game so the mouse can look around, walk around the lobby, then walk into the bed in the middle to pick SLEEP (an endless path, nothing can hurt you) or SLEEPRUNNING (rounds: reach the bed at the end before the timer runs out, then rest in the pink room). WASD move · Space jump · C/Ctrl slide · R checkpoint (change them in ⌨ Keybinds). Jump again while touching a wall to wall jump. Slide-jumps and wall jumps keep your speed. The further you get, the more things hunt you. Reach the bed at the end and sleep.</p>
-      <p class="site-note" id="calc-note" hidden><b>Big Time</b> is a calculator you can open on any website. Press <b>▶ Open here</b> to try it, or copy the code and paste it into the console. Hover over it to type: Enter is =, Backspace deletes, Esc clears. Drag it by the title, and ✕ closes it. It does ( ), ^ powers, √, %, π and ! too. Press <b>MODE</b> to switch to 7th grade helpers (distributive property, like terms, equations, inequalities, fractions, percents, proportions, circles, area, angles, stats and probability). They show every step. For fractions in the normal calculator, use <b>⁄</b> (like 3⁄4 + 1⁄6) and <b>a b⁄c</b> for mixed numbers (like 2 1⁄2). Answers come out as fractions, and <b>F↔D</b> flips any answer between a fraction and a decimal.</p>
+      <p class="site-note" id="calc-note" hidden><b>Big Time</b> is a calculator you can open on any website. Press <b>▶ Open here</b> to try it, or copy the code and paste it into the console. Hover over it to type: Enter is =, Backspace deletes, Esc clears. Drag it by the title, and ✕ closes it. It does ( ), ^ powers, √, %, π and ! too. Press <b>MODE</b> to switch to 7th grade helpers (distributive property, like terms, equations, inequalities, fractions, percents, proportions, circles, area, angles, stats and probability). They show every step. For fractions in the normal calculator, use <b>⁄</b> (like 3⁄4 + 1⁄6) and <b>a b⁄c</b> for mixed numbers (like 2 1⁄2). Answers come out as fractions, and <b>F↔D</b> flips any answer between a fraction and a decimal. <b>+/−</b> makes a number negative (like 3 × −2 or −3⁄4).</p>
       <form class="creator" id="creator" hidden autocomplete="off"><label for="creator-code">Creator code</label><input id="creator-code" type="password" placeholder="enter code" spellcheck="false"><button type="submit">Enter</button><span id="creator-msg" aria-live="polite"></span></form>
       <p class="site-note" id="online-note" hidden><b>Pasting it:</b> this version has everything, including online play. Paste it on a website (example.com works best), then click Play → 🌐 Online. One person hosts and gets a 4-letter code, the other types it in. No accounts needed. Some websites and school WiFi block online play.</p>
       <ol class="steps">
@@ -12402,7 +12402,7 @@ console.log('OTM Stomp loaded! Esc or ✕ Close closes it.');
   const grid = el('div', 'g', null, calcBox);
   const hist = el('div', 'hist', null, calcBox);
 
-  let expr = '', justDone = false, last = null; // last = { exact, dec, asFrac }
+  let expr = '', justDone = false, last = null, lastAns = ''; // last = { exact, dec, asFrac }
   const showScreen = () => { outEl.textContent = expr || '0'; };
   function press(k) {
     if (k === '1/x') { if (!expr) return; expr = '1⁄(' + expr + ')'; k = '='; }
@@ -12410,8 +12410,17 @@ console.log('OTM Stomp loaded! Esc or ✕ Close closes it.');
     else if (k === '⌫') { expr = expr.slice(0, -1); }
     else if (k === 'F↔D') {
       if (!justDone || !last || !last.exact || last.exact.d === 1) return;
-      last.asFrac = !last.asFrac; expr = last.asFrac ? fShow(last.exact) : last.dec; outEl.textContent = expr; return;
+      last.asFrac = !last.asFrac; expr = last.asFrac ? fShow(last.exact) : last.dec; lastAns = expr; outEl.textContent = expr; return;
     }
+    else if (k === '±') { // flip the sign of the number being typed (or of the answer)
+      justDone = false;
+      const m = /(\d+ \d+⁄\d+|\d*\.?\d+(?:e[+-]?\d+)?(?:⁄\d*\.?\d+)?)$/.exec(expr);
+      if (!m) expr += '−';
+      else { const before = expr.slice(0, m.index); expr = /(^|[(+−×÷^*/-])[-−]$/.test(before) ? before.slice(0, -1) + m[0] : before + '−' + m[0]; }
+      showScreen(); return;
+    }
+    else if (k === 'x²' || k === '!') { if (!expr) return; justDone = false; expr += k === 'x²' ? '^2' : '!'; showScreen(); return; }
+    else if (k === 'Ans') { if (!lastAns) return; if (justDone) { expr = ''; justDone = false; } expr += /^-|[ ⁄]/.test(lastAns) ? '(' + lastAns + ')' : lastAns; showScreen(); return; }
     else if (k === 'a b⁄c') { if (justDone) { expr = ''; justDone = false; } if (/\d$/.test(expr)) expr += ' '; showScreen(); return; }
     else if (k === '=') {
       if (!expr) return;
@@ -12424,7 +12433,7 @@ console.log('OTM Stomp loaded! Esc or ✕ Close closes it.');
         const h = el('div', null, expr + ' = ' + r);
         h.onclick = () => { expr = r; showScreen(); };
         hist.prepend(h);
-        expr = r;
+        expr = r; lastAns = r;
       } else expr = '';
       outEl.textContent = r; justDone = true; return;
     } else {
@@ -12441,9 +12450,10 @@ console.log('OTM Stomp loaded! Esc or ✕ Close closes it.');
     ['0'], ['.'], ['⌫', 'fn'], ['=', 'eq'],
     ['^', 'fn sm'], ['√', 'fn sm'], ['%', 'fn sm'], ['π', 'fn sm'],
     ['⁄', 'fn sm'], ['a b⁄c', 'fn sm'], ['F↔D', 'fn sm'], ['1/x', 'fn sm'],
+    ['±', 'fn sm'], ['x²', 'fn sm'], ['!', 'fn sm'], ['Ans', 'fn sm'],
   ];
   const btn = {};
-  const LABEL = { '⁄': 'a⁄b' };
+  const LABEL = { '⁄': 'a⁄b', '±': '+/−' };
   keys.forEach(([k, c]) => {
     const b = el('button', 'b ' + (c || ''), LABEL[k] || k, grid); if (LABEL[k]) b.title = 'fraction bar (or press F)';
     b.onclick = () => press(k);
@@ -12454,7 +12464,7 @@ console.log('OTM Stomp loaded! Esc or ✕ Close closes it.');
   let over = false;
   w.addEventListener('mouseenter', () => over = true);
   w.addEventListener('mouseleave', () => over = false);
-  const map = { '*': '×', '/': '÷', '-': '−', Enter: '=', Backspace: '⌫', Escape: 'C', c: 'C', p: 'π', r: '√', f: '⁄', '\\': '⁄', ' ': 'a b⁄c', d: 'F↔D' };
+  const map = { '*': '×', '/': '÷', '-': '−', Enter: '=', Backspace: '⌫', Escape: 'C', c: 'C', p: 'π', r: '√', f: '⁄', '\\': '⁄', ' ': 'a b⁄c', d: 'F↔D', n: '±', a: 'Ans' };
   const onKey = e => {
     if (!over || mode.id !== 'calc' || e.composedPath()[0].tagName === 'INPUT') return;
     let k = map[e.key] || e.key;
@@ -14390,7 +14400,7 @@ try { Object.defineProperty(Object.prototype, 'inherit', { enumerable: false });
   const grid = el('div', 'g', null, calcBox);
   const hist = el('div', 'hist', null, calcBox);
 
-  let expr = '', justDone = false, last = null; // last = { exact, dec, asFrac }
+  let expr = '', justDone = false, last = null, lastAns = ''; // last = { exact, dec, asFrac }
   const showScreen = () => { outEl.textContent = expr || '0'; };
   function press(k) {
     if (k === '1/x') { if (!expr) return; expr = '1⁄(' + expr + ')'; k = '='; }
@@ -14398,8 +14408,17 @@ try { Object.defineProperty(Object.prototype, 'inherit', { enumerable: false });
     else if (k === '⌫') { expr = expr.slice(0, -1); }
     else if (k === 'F↔D') {
       if (!justDone || !last || !last.exact || last.exact.d === 1) return;
-      last.asFrac = !last.asFrac; expr = last.asFrac ? fShow(last.exact) : last.dec; outEl.textContent = expr; return;
+      last.asFrac = !last.asFrac; expr = last.asFrac ? fShow(last.exact) : last.dec; lastAns = expr; outEl.textContent = expr; return;
     }
+    else if (k === '±') { // flip the sign of the number being typed (or of the answer)
+      justDone = false;
+      const m = /(\d+ \d+⁄\d+|\d*\.?\d+(?:e[+-]?\d+)?(?:⁄\d*\.?\d+)?)$/.exec(expr);
+      if (!m) expr += '−';
+      else { const before = expr.slice(0, m.index); expr = /(^|[(+−×÷^*/-])[-−]$/.test(before) ? before.slice(0, -1) + m[0] : before + '−' + m[0]; }
+      showScreen(); return;
+    }
+    else if (k === 'x²' || k === '!') { if (!expr) return; justDone = false; expr += k === 'x²' ? '^2' : '!'; showScreen(); return; }
+    else if (k === 'Ans') { if (!lastAns) return; if (justDone) { expr = ''; justDone = false; } expr += /^-|[ ⁄]/.test(lastAns) ? '(' + lastAns + ')' : lastAns; showScreen(); return; }
     else if (k === 'a b⁄c') { if (justDone) { expr = ''; justDone = false; } if (/\d$/.test(expr)) expr += ' '; showScreen(); return; }
     else if (k === '=') {
       if (!expr) return;
@@ -14412,7 +14431,7 @@ try { Object.defineProperty(Object.prototype, 'inherit', { enumerable: false });
         const h = el('div', null, expr + ' = ' + r);
         h.onclick = () => { expr = r; showScreen(); };
         hist.prepend(h);
-        expr = r;
+        expr = r; lastAns = r;
       } else expr = '';
       outEl.textContent = r; justDone = true; return;
     } else {
@@ -14429,9 +14448,10 @@ try { Object.defineProperty(Object.prototype, 'inherit', { enumerable: false });
     ['0'], ['.'], ['⌫', 'fn'], ['=', 'eq'],
     ['^', 'fn sm'], ['√', 'fn sm'], ['%', 'fn sm'], ['π', 'fn sm'],
     ['⁄', 'fn sm'], ['a b⁄c', 'fn sm'], ['F↔D', 'fn sm'], ['1/x', 'fn sm'],
+    ['±', 'fn sm'], ['x²', 'fn sm'], ['!', 'fn sm'], ['Ans', 'fn sm'],
   ];
   const btn = {};
-  const LABEL = { '⁄': 'a⁄b' };
+  const LABEL = { '⁄': 'a⁄b', '±': '+/−' };
   keys.forEach(([k, c]) => {
     const b = el('button', 'b ' + (c || ''), LABEL[k] || k, grid); if (LABEL[k]) b.title = 'fraction bar (or press F)';
     b.onclick = () => press(k);
@@ -14442,7 +14462,7 @@ try { Object.defineProperty(Object.prototype, 'inherit', { enumerable: false });
   let over = false;
   w.addEventListener('mouseenter', () => over = true);
   w.addEventListener('mouseleave', () => over = false);
-  const map = { '*': '×', '/': '÷', '-': '−', Enter: '=', Backspace: '⌫', Escape: 'C', c: 'C', p: 'π', r: '√', f: '⁄', '\\': '⁄', ' ': 'a b⁄c', d: 'F↔D' };
+  const map = { '*': '×', '/': '÷', '-': '−', Enter: '=', Backspace: '⌫', Escape: 'C', c: 'C', p: 'π', r: '√', f: '⁄', '\\': '⁄', ' ': 'a b⁄c', d: 'F↔D', n: '±', a: 'Ans' };
   const onKey = e => {
     if (!over || mode.id !== 'calc' || e.composedPath()[0].tagName === 'INPUT') return;
     let k = map[e.key] || e.key;
@@ -23901,6 +23921,7 @@ console.log('%cOTM Stickmen loaded! Type stickman.overlay() to fight on the webs
 <script>
 (() => {
   const RELEASES = [
+    { g: 'calc', v: 'v1.4', t: 'Negatives', n: ['New +/− key (or N): flips the number you\'re typing between positive and negative, like 3 × −2, −3⁄4 or −2 1⁄2. Press it again to flip back', 'Works on answers too, so you can flip a result and keep going', 'Also new: x², ! (factorial) and Ans (puts your last answer back in)'] },
     { g: 'calc', v: 'v1.3', t: 'Fractions', n: ['The normal calculator does fractions now: press a⁄b (or F) to type one, like 3⁄4 + 1⁄6 = 11⁄12', 'a b⁄c types mixed numbers like 2 1⁄2, and answers show as mixed numbers too', 'F↔D flips any answer between a fraction and a decimal (0.75 ↔ 3⁄4), and 1/x flips a number upside down'] },
     { g: 'gate', v: 'v1.0', t: 'OTM Gate', n: ['New: a 3D turn-based D&D adventure inspired by Baldur\'s Gate, using the D&D 5th edition rules from the free SRD 5.1', 'Make your hero and recruit three companions, then fight goblins, wolves, a bugbear chief and the drowned dead across 4 maps', 'Skill checks in conversations, real d20 rolls, spells, rests, leveling to 3 and autosave. Works with mouse, keyboard or touch'] },
     { g: 'edit', v: 'v1.1', t: 'Backspace fix', n: ['Backspace and other keys work in the editor on sites that block them or use them for shortcuts', 'In ✏️ Type mode, the site\'s own key shortcuts are paused so typing works'] },
@@ -24037,7 +24058,7 @@ console.log('%cOTM Stickmen loaded! Type stickman.overlay() to fight on the webs
     stomp: { title: 'OTM Stomp', ver: 'v1.8', code: $('otm-stomp-code').textContent.replace(/^\n/, '') },
     anim: { title: 'OTM Stick Animator', ver: 'v2.0', code: $('otm-anim-code').textContent.replace(/^\n/, '') },
     speed: { title: 'Godspeed 💤 Good Try', ver: 'v3.2', code: $('otm-speed-code').textContent.replace(/^\n/, '') },
-    calc: { title: 'Big Time', ver: 'v1.3', code: $('otm-calc-code').textContent.replace(/^\n/, '') },
+    calc: { title: 'Big Time', ver: 'v1.4', code: $('otm-calc-code').textContent.replace(/^\n/, '') },
   };
   const MORI_URL = 'moribund.html', LINES_URL = 'open-line-engine.html', SPEED_URL = 'godspeed.html', ANIM_URL = 'stick-animator.html', STOMP_URL = 'otm-stomp.html', DRY_URL = 'dry-wall.html', ACCEL_URL = 'particle-accelerator.html', BJ_URL = 'fair-blackjack.html', POKER_URL = 'fair-poker.html', GATE_URL = 'otm-gate.html', PSP_URL = 'psp.html';
   // Open a game page on top of the site (like Monochrome) with a Back button, instead of a new tab.
@@ -24073,7 +24094,7 @@ console.log('%cOTM Stickmen loaded! Type stickman.overlay() to fight on the webs
     else { $('creator-msg').className = 'bad'; $('creator-msg').textContent = 'wrong code'; }
   };
   creatorMsg();
-  const LATEST = { stick: 'v12.4', mono: 'v2.2', gba: 'v1.0', snes: 'v1.0', mori: 'v0.1', lines: 'v1.1', speed: 'v3.2', calc: 'v1.3', anim: 'v2.0', stomp: 'v1.8', dry: 'v1.1', accel: 'v1.1', bj: 'v2.6', poker: 'v1.2', gate: 'v1.0', ds: 'v1.7', psp: 'v1.3', leave: 'v1.0', edit: 'v1.1' };
+  const LATEST = { stick: 'v12.4', mono: 'v2.2', gba: 'v1.0', snes: 'v1.0', mori: 'v0.1', lines: 'v1.1', speed: 'v3.2', calc: 'v1.4', anim: 'v2.0', stomp: 'v1.8', dry: 'v1.1', accel: 'v1.1', bj: 'v2.6', poker: 'v1.2', gate: 'v1.0', ds: 'v1.7', psp: 'v1.3', leave: 'v1.0', edit: 'v1.1' };
   let current = null;
   const toast = (msg) => { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 1800); };
 
