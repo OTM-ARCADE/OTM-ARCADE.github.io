@@ -4605,11 +4605,30 @@ es.onerror = () => { if (!done) { done = true; clearTimeout(t); try { es.close()
 });
 }
 const hostAddr = { A: (c) => roomId(c), B: (c) => 'otmstk12-' + c.toLowerCase() + '-host' };
+// ---- services C and D: public MQTT message servers (EMQX and HiveMQ), used for finding each other ----
+function mqttOpen(url, name, addr, onMsg) { return new Promise((resolve, reject) => {
+  const enc = new TextEncoder(), dec = new TextDecoder(), str = (s) => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+  const len = (n) => { const o = []; do { let d = n % 128; n = Math.floor(n / 128); if (n) d |= 128; o.push(d); } while (n); return o; };
+  const pkt = (h, body) => new Uint8Array([h, ...len(body.length), ...body]), T = (a) => 'otmgames/v1/' + a;
+  let ws, done = false, ping = 0; const t = setTimeout(() => { if (!done) { done = true; try { ws.close(); } catch (e) {} reject('timeout'); } }, 9000);
+  try { ws = new WebSocket(url, 'mqtt'); } catch (e) { clearTimeout(t); reject('blocked'); return; } ws.binaryType = 'arraybuffer';
+  ws.onerror = () => { if (!done) { done = true; clearTimeout(t); reject('blocked'); } };
+  ws.onclose = () => clearInterval(ping);
+  ws.onopen = () => ws.send(pkt(0x10, [...str('MQTT'), 4, 2, 0, 60, ...str('otm' + Math.random().toString(36).slice(2, 14))]));
+  const send = (b) => { try { if (ws.readyState === 1) ws.send(b); } catch (e) {} };
+  ws.onmessage = (e) => { const b = new Uint8Array(e.data), type = b[0] >> 4;
+    if (type === 2 && !done) { if (b[3] !== 0) { done = true; clearTimeout(t); reject('refused'); return; } done = true; clearTimeout(t); send(pkt(0x82, [0, 1, ...str(T(addr)), 0])); ping = setInterval(() => send(new Uint8Array([0xc0, 0])), 25000);
+      resolve({ name, send: (dst, msg) => send(pkt(0x30, [...str(T(dst)), ...enc.encode(JSON.stringify({ ...msg, from: addr }))])), close: () => { clearInterval(ping); try { ws.close(); } catch (er) {} } }); }
+    else if (type === 3) { let i = 1, m = 1, d; do { d = b[i++]; m *= 128; } while (d & 128); const tl = (b[i] << 8) | b[i + 1]; let p = i + 2 + tl; if ((b[0] >> 1) & 3) p += 2;
+      let o; try { o = JSON.parse(dec.decode(b.slice(p))); } catch (er) { return; } if (o && o.k) onMsg({ ...o, via: name }); } };
+}); }
+const MQTT_C = 'wss://broker.emqx.io:8084/mqtt', MQTT_D = 'wss://broker.hivemq.com:8884/mqtt';
 async function openBoth(addrA, addrB, onMsg) {
-const res = await Promise.allSettled([openPeerjs(addrA, onMsg), openNtfy(addrB, onMsg)]);
-return { A: res[0].status === 'fulfilled' ? res[0].value : null, B: res[1].status === 'fulfilled' ? res[1].value : null, whyA: res[0].reason };
+const res = await Promise.allSettled([openPeerjs(addrA, onMsg), openNtfy(addrB, onMsg), mqttOpen(MQTT_C, 'C', addrB, onMsg), mqttOpen(MQTT_D, 'D', addrB, onMsg)]);
+const v = (k) => (res[k].status === 'fulfilled' ? res[k].value : null);
+return { A: v(0), B: v(1), C: v(2), D: v(3), whyA: res[0].reason };
 }
-const svcLine = (o) => `Matchmaking: A ${o.A ? '✓' : '✗'}  B ${o.B ? '✓' : '✗'}`;
+const svcLine = (o) => `Matchmaking: A ${o.A ? '✓' : '✗'}  B ${o.B ? '✓' : '✗'}  C ${o.C ? '✓' : '✗'}  D ${o.D ? '✓' : '✗'}`;
 const BACKUP_TIP = " If it keeps failing, use 🌐 Online → 📋 Connect with codes instead.";
 async function netHost(kind) {
 if (typeof RTCPeerConnection === 'undefined') { showToast("This browser can't do online play 😕"); return; }
@@ -4637,13 +4656,13 @@ let code = null, opened = null;
 for (let tries = 0; tries < 5 && !code; tries++) {
 const c = randCode();
 opened = await openBoth(hostAddr.A(c), hostAddr.B(c), onMsg);
-if (net !== myNet) { for (const ch of [opened.A, opened.B]) ch && ch.close(); return; }
-if (!opened.A && opened.whyA === 'taken') { opened.B && opened.B.close(); continue; } // code already in use
-if (!opened.A && !opened.B) { netStatus(netBlockMsg() + BACKUP_TIP); return; }
+if (net !== myNet) { for (const ch of [opened.A, opened.B, opened.C, opened.D]) ch && ch.close(); return; }
+if (!opened.A && opened.whyA === 'taken') { for (const x of [opened.B, opened.C, opened.D]) x && x.close(); continue; } // code already in use
+if (!opened.A && !opened.B && !opened.C && !opened.D) { netStatus(netBlockMsg() + BACKUP_TIP); return; }
 code = c;
 }
 if (!code) { netStatus("Couldn't get a free room code. Try again."); return; }
-channels = [opened.A, opened.B].filter(Boolean);
+channels = [opened.A, opened.B, opened.C, opened.D].filter(Boolean);
 net.code = code;
 roomMenu('🏠 Your room code', 'Tell your friend this code. They click 🌐 Online → 🔗 Join a game.');
 menuCard.insertBefore(el('div', { fontSize: '64px', fontWeight: '900', letterSpacing: '0.15em', color: '#0f172a', margin: '10px 0 0' }, code), menuCard.children[2] || null);
@@ -4677,8 +4696,8 @@ setTimeout(() => { if (net === myNet && !net.connected) netStatus("Found the roo
 }
 };
 const opened = await openBoth('otm-g-' + gid, 'otmstk12-g-' + gid, onMsg);
-if (net !== myNet) { for (const ch of [opened.A, opened.B]) ch && ch.close(); return; }
-channels = [opened.A, opened.B].filter(Boolean);
+if (net !== myNet) { for (const ch of [opened.A, opened.B, opened.C, opened.D]) ch && ch.close(); return; }
+channels = [opened.A, opened.B, opened.C, opened.D].filter(Boolean);
 if (!channels.length) { netStatus(netBlockMsg() + BACKUP_TIP); return; }
 netStatus(`Looking for room ${code}... (${svcLine(opened)})`);
 // knock on the host's door on every service, a few times in case a message gets lost

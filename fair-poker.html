@@ -481,7 +481,25 @@ function ntfyOpen(addr, onMsg) { return new Promise((resolve, reject) => { let e
   es.onopen = () => { if (!done) { done = true; clearTimeout(t); resolve(ch); } };
   es.onmessage = (ev) => { let o; try { o = JSON.parse(ev.data); } catch (e) { return; } if (o && o.event === 'message' && o.message) { let m; try { m = JSON.parse(o.message); } catch (e) { return; } if (m && m.k) onMsg({ ...m, via: 'B' }); } };
   es.onerror = () => { if (!done) { done = true; clearTimeout(t); try { es.close(); } catch (e) {} reject('blocked'); } }; }); }
-async function openBoth(a, b, onMsg) { const res = await Promise.allSettled([sigOpen(a, onMsg), ntfyOpen(b, onMsg)]); return { A: res[0].status === 'fulfilled' ? res[0].value : null, B: res[1].status === 'fulfilled' ? res[1].value : null, whyA: res[0].reason }; }
+// ---- services C and D: public MQTT message servers (EMQX and HiveMQ), used for finding each other ----
+function mqttOpen(url, name, addr, onMsg) { return new Promise((resolve, reject) => {
+  const enc = new TextEncoder(), dec = new TextDecoder(), str = (s) => { const b = enc.encode(s); return [b.length >> 8, b.length & 255, ...b]; };
+  const len = (n) => { const o = []; do { let d = n % 128; n = Math.floor(n / 128); if (n) d |= 128; o.push(d); } while (n); return o; };
+  const pkt = (h, body) => new Uint8Array([h, ...len(body.length), ...body]), T = (a) => 'otmgames/v1/' + a;
+  let ws, done = false, ping = 0; const t = setTimeout(() => { if (!done) { done = true; try { ws.close(); } catch (e) {} reject('timeout'); } }, 9000);
+  try { ws = new WebSocket(url, 'mqtt'); } catch (e) { clearTimeout(t); reject('blocked'); return; } ws.binaryType = 'arraybuffer';
+  ws.onerror = () => { if (!done) { done = true; clearTimeout(t); reject('blocked'); } };
+  ws.onclose = () => clearInterval(ping);
+  ws.onopen = () => ws.send(pkt(0x10, [...str('MQTT'), 4, 2, 0, 60, ...str('otm' + Math.random().toString(36).slice(2, 14))]));
+  const send = (b) => { try { if (ws.readyState === 1) ws.send(b); } catch (e) {} };
+  ws.onmessage = (e) => { const b = new Uint8Array(e.data), type = b[0] >> 4;
+    if (type === 2 && !done) { if (b[3] !== 0) { done = true; clearTimeout(t); reject('refused'); return; } done = true; clearTimeout(t); send(pkt(0x82, [0, 1, ...str(T(addr)), 0])); ping = setInterval(() => send(new Uint8Array([0xc0, 0])), 25000);
+      resolve({ name, send: (dst, msg) => send(pkt(0x30, [...str(T(dst)), ...enc.encode(JSON.stringify({ ...msg, from: addr }))])), close: () => { clearInterval(ping); try { ws.close(); } catch (er) {} } }); }
+    else if (type === 3) { let i = 1, m = 1, d; do { d = b[i++]; m *= 128; } while (d & 128); const tl = (b[i] << 8) | b[i + 1]; let p = i + 2 + tl; if ((b[0] >> 1) & 3) p += 2;
+      let o; try { o = JSON.parse(dec.decode(b.slice(p))); } catch (er) { return; } if (o && o.k) onMsg({ ...o, via: name }); } };
+}); }
+const MQTT_C = 'wss://broker.emqx.io:8084/mqtt', MQTT_D = 'wss://broker.hivemq.com:8884/mqtt';
+async function openBoth(a, b, onMsg) { const res = await Promise.allSettled([sigOpen(a, onMsg), ntfyOpen(b, onMsg), mqttOpen(MQTT_C, 'C', b, onMsg), mqttOpen(MQTT_D, 'D', b, onMsg)]); const v = (k) => (res[k].status === 'fulfilled' ? res[k].value : null); return { A: v(0), B: v(1), C: v(2), D: v(3), whyA: res[0].reason }; }
 const gathered = (pc) => new Promise((res) => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 3000); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
 const closeChannels = () => { for (const c of MP.channels) try { c.close(); } catch (e) {} MP.channels = []; };
 const mpStatus = (t) => { MP.st = t; const el = $('#mpStatus'); if (el) el.textContent = t; };
@@ -505,10 +523,10 @@ async function mpHost() {
   };
   let code = null, opened = null;
   for (let tries = 0; tries < 5 && !code; tries++) { const c = randCode(); opened = await openBoth(hostAddr.A(c), hostAddr.B(c), onMsg);
-    if (MP.role !== 'host') { for (const x of [opened.A, opened.B]) x && x.close(); return; }
-    if (!opened.A && opened.whyA === 'taken') { opened.B && opened.B.close(); continue; } if (!opened.A && !opened.B) { mpStatus("Couldn't reach the matchmaking services." + NET_HELP); return; } code = c; }
+    if (MP.role !== 'host') { for (const x of [opened.A, opened.B, opened.C, opened.D]) x && x.close(); return; }
+    if (!opened.A && opened.whyA === 'taken') { for (const x of [opened.B, opened.C, opened.D]) x && x.close(); continue; } if (!opened.A && !opened.B && !opened.C && !opened.D) { mpStatus("Couldn't reach the matchmaking services." + NET_HELP); return; } code = c; }
   if (!code) return mpStatus("Couldn't get a free room code. Try again.");
-  MP.channels = [opened.A, opened.B].filter(Boolean); MP.code = code; lobbySheet(); mpStatus('Waiting for friends to join…');
+  MP.channels = [opened.A, opened.B, opened.C, opened.D].filter(Boolean); MP.code = code; lobbySheet(); mpStatus('Waiting for friends to join…');
 }
 async function mpJoin(code) {
   code = code.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 4) return mpStatus('Room codes have 4 letters.');
@@ -523,7 +541,7 @@ async function mpJoin(code) {
       try { await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp }); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc);
         for (const ch of MP.channels) ch.send(ch.name === 'A' ? hostAddr.A(code) : hostAddr.B(code), { k: 'answer', gid, sdp: pc.localDescription.sdp }); } catch (e) { mpStatus('Something went wrong: ' + e.message); } } };
   mpStatus('Connecting to matchmaking…'); const opened = await openBoth('otm-pg-' + gid, 'otmpoker1-g-' + gid, onMsg);
-  MP.channels = [opened.A, opened.B].filter(Boolean); if (!MP.channels.length) return mpStatus("Couldn't reach the matchmaking services." + NET_HELP);
+  MP.channels = [opened.A, opened.B, opened.C, opened.D].filter(Boolean); if (!MP.channels.length) return mpStatus("Couldn't reach the matchmaking services." + NET_HELP);
   mpStatus(`Looking for table ${code}…`); let knocks = 0;
   const knock = () => { if (MP.role !== 'guest' || got) return; if (++knocks > 6) return mpStatus(`No table found with code ${code}. Check the code with your friend.` + NET_HELP);
     for (const ch of MP.channels) ch.send(ch.name === 'A' ? hostAddr.A(code) : hostAddr.B(code), { k: 'knock', gid, from: ch.name === 'A' ? 'otm-pg-' + gid : 'otmpoker1-g-' + gid }); setTimeout(knock, 2500); };
