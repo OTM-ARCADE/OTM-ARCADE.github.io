@@ -53,6 +53,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
   <button class="run" id="runBtn" aria-label="Run and power-ups"><b id="runTop">Run 1</b><span id="runSub">Min bet 10</span></button>
   <div class="shoe"><span id="shoeTxt">Shoe</span><div class="meter"><i id="meter"></i><u id="cutMark"></u></div></div>
   <button class="tb fair" id="fairBtn" aria-label="Fair play check"><svg class="i" viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span>Fair</span></button>
+  <button class="tb" id="mpBtn" aria-label="Play with friends"><svg class="i" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.6 2.7-6 6-6s6 2.4 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.2c3 .2 5.5 2.4 5.5 5.8"/></svg></button>
   <button class="tb" id="statBtn" aria-label="Stats and rules"><svg class="i" viewBox="0 0 24 24"><path d="M5 20V11M12 20V5M19 20v-7"/></svg></button>
 </header>
 
@@ -226,6 +227,39 @@ background:linear-gradient(var(--a),var(--b));box-shadow:inset 0 0 0 2px #fff3,0
 .pick b{display:block;font:20px var(--num);color:#fff}.pick span{color:#d9d4c4;font-size:15px}.pick em{font-style:normal;font-size:13px;color:var(--gold)}
 .big{font:40px var(--num);color:var(--gold);text-align:center;margin:6px 0}
 .tagl{display:inline-block;font:13px var(--num);padding:1px 8px;border-radius:10px;margin-right:4px}.tagl.legacy{background:#5a2fa3}.tagl.run{background:#b0601a}
+</style>
+<div id="mp" hidden>
+  <div class="mptop"><button class="tb" id="mpExit">← Leave</button><b id="mpCode"></b><button class="tb fair" id="mpFairTop">✓ Fair</button></div>
+  <div class="mprule" id="mpRule"></div>
+  <section class="mpdealer" id="mpDealer"></section>
+  <div class="mpmsg" id="mpMsg"></div><div class="mpleft" id="mpLeft"></div>
+  <section class="mpseats" id="mpSeats"></section>
+  <footer class="mpbar" id="mpBar"></footer>
+</div>
+<style>
+/* Play with friends table */
+#mp{position:fixed;inset:0;z-index:15;display:flex;flex-direction:column;align-items:center;gap:6px;padding:calc(env(safe-area-inset-top) + 8px) max(10px,env(safe-area-inset-right)) calc(env(safe-area-inset-bottom) + 8px) max(10px,env(safe-area-inset-left));
+  background:radial-gradient(ellipse at 50% 38%,#7a1c23 0 42%,#5a141a 43% 46%,#1b1214 47%),#150c0e;overflow-y:auto;--cw:clamp(44px,min(12vw,9vh),78px)}
+#mp[hidden]{display:none}
+.mptop{display:flex;align-items:center;gap:10px;width:100%;max-width:900px}.mptop b{flex:1;text-align:center;font:24px var(--num);color:var(--gold);letter-spacing:.08em}
+#mp .tb{width:auto;padding:0 12px;font-weight:800}
+.mprule{font-size:13px;color:#e6d6bf;opacity:.85}
+.mpdealer{display:flex;flex-direction:column;align-items:center;gap:4px;min-height:calc(var(--cw)*1.9)}
+.mpn{font:20px var(--num);color:#fff8e6;text-shadow:0 2px 0 #0d0a0a}.mpn span{font-size:15px;color:var(--gold);margin-left:8px}
+.mpt,.mpl b{display:inline-block;min-width:34px;padding:2px 10px;border-radius:14px;background:#0d0a0a;color:var(--gold);font:18px var(--num);text-align:center}
+.mpmsg{font:20px var(--num);color:#fff8e6;text-shadow:0 2px 0 #0d0a0a;text-align:center;min-height:26px}.mpleft{font-size:12px;color:#e6d6bf;opacity:.7}
+.mpseats{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;width:100%;max-width:1000px;flex:1;align-content:flex-start}
+.mps{background:#1b1214cc;border-radius:16px;padding:8px 10px;box-shadow:0 0 0 3px #0d0a0a;min-width:150px;display:flex;flex-direction:column;align-items:center;gap:4px}
+.mps.me{box-shadow:0 0 0 3px var(--gold),0 0 0 6px #0d0a0a}.mps.turn{background:#6e1a20dd}.mps.gone{opacity:.4}
+.mps .mpn{font-size:17px}.mpc{font-size:14px;color:var(--gold);font-weight:800}
+.mph{display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px;border-radius:12px}.mph.on{box-shadow:0 0 0 2px var(--gold)}
+.mph .hand,.mpdealer .hand{min-height:calc(var(--cw)*1.42)}
+.mpl{font-size:13px;color:#fff8e6}.mpl i{font-style:normal;font-weight:800}.mpl i.w{color:#7fe07f}.mpl i.l{color:#ff8a7a}.mpl i.p{color:#e6d6bf}
+.card.pop{animation:cin .34s cubic-bezier(.2,.7,.3,1)}
+.mpbar{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;width:100%;max-width:720px;min-height:64px}
+.mpbar .btn{min-width:96px;min-height:54px;flex:0 1 auto}.mpi{font:17px var(--num);color:#fff8e6;text-shadow:0 2px 0 #0d0a0a;text-align:center}.mpi b{color:var(--gold)}
+.mpchips{display:flex;gap:6px}.mpchips .chip{--s:52px}
+.mpl2{display:flex;flex-wrap:wrap;gap:6px}.sb .sbtn.on{background:#c43a32;box-shadow:inset 0 -4px 0 #9e2a24,0 0 0 3px var(--gold)}.mpsmall{font-size:13px;opacity:.8}
 </style>
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="shTitle"><div class="sh"><header><h2 id="shTitle"></h2><button class="x" id="shClose" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header><div class="sb" id="shBody"></div></div></div>
 
@@ -636,6 +670,7 @@ $('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet')return closeSh
   if(e.target.id==='reset'){if(e.target.dataset.sure){S.stats={hands:0,won:0,lost:0,push:0,bj:0,best:0,net:0,free:0};S.rog={run:0,hands:0,peak:START,record:0,legacy:[],runPU:[],failStreak:0,shield:0,revived:false,streak:0,pick:null};startRun();statSheet();toast('Everything erased. Run 1!')}
     else{e.target.dataset.sure=1;e.target.textContent='Tap again to confirm reset'}}});
 addEventListener('keydown',e=>{if($('#sheet').classList.contains('on')){if(e.key==='Escape')closeSheet();return}
+  if(!$('#mp').hidden)return;
   const k=e.key.toLowerCase();if(k==='enter'&&e.target.closest('button'))return;if(G().pick)return;if(k==='enter'&&R.phase==='bet')deal();
   else if(R.phase==='play'){const m={h:'hit',s:'stand',d:'double',p:'split',r:'surrender'}[k];if(m)act(m)}
   else if(R.phase==='ins'){if(k==='y')insurance(true);if(k==='n')insurance(false)}});
@@ -653,6 +688,352 @@ if(!load()){newShoe();G().run=0;startRun()}
 S.bet=Math.min(Math.max(S.lastBet,MIN()),S.bal-S.bal%5);if(S.bet<MIN())S.bet=0;
 render();bar('betbar');
 if(G().pick)setTimeout(pickSheet,300);else if(S.bal<MIN())setTimeout(failRun,300);
+
+/* ================= Play with friends: one dealer, up to 5 players =================
+   Same room codes as Fair Poker and OTM Stickmen Online. Cards use mental poker: every person at the table locks the shoe
+   with their own secret key and scrambles it, so nobody (not the dealer, not the host, not someone in the developer tools)
+   can see the hole card or the next card. A card only becomes readable when everyone unlocks it together, in order. */
+(() => {
+const PRIME = BigInt('0xFFFFFFFFFFFFFFFFC90FDAA22168C234C4C6628B80DC1CD129024E088A67CC74020BBEA63B139B22514A08798E3404DDEF9519B3CD3A431B302B0A6DF25F14374FE1356D6D51C245E485B576625E7EC6F44C42E9A637ED6B0BFF5CB6F406B7EDEE386BFB5A899FA5AE9F24117C4B1FE649286651ECE65381FFFFFFFFFFFFFFFF'), PM1 = PRIME - 1n;
+const modpow = (b, e, m) => { let r = 1n; b %= m; while (e > 0n) { if (e & 1n) r = r * b % m; b = b * b % m; e >>= 1n; } return r; };
+const bgcd = (a, b) => { while (b) [a, b] = [b, a % b]; return a; };
+const modinv = (a, m) => { let [r0, r1, s0, s1] = [a, m, 1n, 0n]; while (r1) { const q = r0 / r1; [r0, r1] = [r1, r0 - q * r1]; [s0, s1] = [s1, s0 - q * s1]; } return ((s0 % m) + m) % m; };
+const SHOE = 104; // 2 decks: every card gets its own number, so two copies of a card never look the same while locked
+const CARD = Array.from({ length: SHOE }, (_, i) => BigInt(i + 2) ** 2n % PRIME);
+const CARDIDX = new Map(CARD.map((v, i) => [v.toString(16), i]));
+const randBig = (n) => { const b = new Uint8Array(n); crypto.getRandomValues(b); return BigInt('0x' + Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('')); };
+function newKey() { for (;;) { const k = (randBig(128) % PM1) | 1n; if (k > 2n && bgcd(k, PM1) === 1n) return { k, d: modinv(k, PM1) }; } }
+const rint = (n) => { const lim = Math.floor(4294967296 / n) * n, a = new Uint32Array(1); do crypto.getRandomValues(a); while (a[0] >= lim); return a[0] % n; };
+const lock = (hx, e) => modpow(BigInt('0x' + hx), e, PRIME).toString(16);
+const START_CHIPS = 1000, BANK = 10000, NAMEKEY = 'bjmp.name';
+
+const MP = { on: false, role: null, code: '', name: '', peers: [], mySeat: 0, key: null, next: 0, held: new Set(), view: null, wait: new Map(), rid: 0, channels: [], st: '', rule: 'casino', dealerGid: 'host', log: [] };
+try { MP.name = localStorage.getItem(NAMEKEY) || ''; } catch (e) {}
+// ---- what every computer does when asked (the host's own seat runs the same code) ----
+function cryptoHandle(m) {
+  if (m.t === 'kx') { MP.key = newKey(); MP.next = 0; MP.held = new Set(); return 'ok'; }
+  if (m.t === 'shuffle') { if (!Array.isArray(m.deck) || m.deck.length !== SHOE) return null; const d = m.deck.map((h) => lock(h, MP.key.k));
+    for (let i = SHOE - 1; i > 0; i--) { const j = rint(i + 1); [d[i], d[j]] = [d[j], d[i]]; } return d; }
+  if (m.t === 'strip') { // unlock cards. Rules that keep the host honest: cards come off the shoe strictly in order,
+    const out = [];       // and the dealer's hole card is only unlocked once every player has finished.
+    for (const it of m.items) {
+      if (it.hole) { if (it.pos !== MP.next) return null; MP.held.add(it.pos); MP.next++; out.push(it); continue; }
+      if (MP.held.has(it.pos)) { if (MP.role === 'guest' && (!MP.view || MP.view.phase !== 'dealer')) return null; MP.held.delete(it.pos); out.push({ ...it, v: lock(it.v, MP.key.d) }); continue; }
+      if (it.pos !== MP.next) return null; MP.next++; out.push({ ...it, v: lock(it.v, MP.key.d) });
+    }
+    return out;
+  }
+  return null;
+}
+// ---- networking (same as Fair Poker) ----
+const ICE = [{ urls: ['stun:stun.l.google.com:19302', 'stun:stun1.l.google.com:19302'] }], SIG_URL = 'wss://0.peerjs.com:443/peerjs';
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', randCode = () => Array.from({ length: 4 }, () => CODE_CHARS[rint(CODE_CHARS.length)]).join('');
+const hostAddr = { A: (c) => 'otm-bj-v1-' + c.toLowerCase(), B: (c) => 'otmbj1-' + c.toLowerCase() + '-host' };
+function sigOpen(id, onMsg) { return new Promise((resolve, reject) => { let ws, done = false; const fail = (w) => { if (done) return; done = true; try { ws && ws.close(); } catch (e) {} reject(w); };
+  try { ws = new WebSocket(`${SIG_URL}?key=peerjs&id=${encodeURIComponent(id)}&token=${Math.random().toString(36).slice(2)}&version=1.5.4`); } catch (e) { fail('blocked'); return; }
+  const t = setTimeout(() => fail('timeout'), 9000); ws.onerror = () => { clearTimeout(t); fail('blocked'); }; ws.onclose = () => { clearTimeout(t); fail('blocked'); };
+  ws.onmessage = (ev) => { let m; try { m = JSON.parse(ev.data); } catch (e) { return; } if (done) return;
+    if (m.type === 'OPEN') { done = true; clearTimeout(t); const hb = setInterval(() => { try { ws.send('{"type":"HEARTBEAT"}'); } catch (e) {} }, 5000); ws.onclose = ws.onerror = null;
+      ws.onmessage = (e2) => { let m2; try { m2 = JSON.parse(e2.data); } catch (e) { return; } if (m2.type === 'OFFER' && m2.payload && m2.payload.k) onMsg({ ...m2.payload, via: 'A' }); };
+      resolve({ name: 'A', send: (dst, msg) => { try { ws.send(JSON.stringify({ type: 'OFFER', dst, payload: msg })); } catch (e) {} }, close: () => { clearInterval(hb); try { ws.close(); } catch (e) {} } }); }
+    else if (m.type === 'ID-TAKEN') { clearTimeout(t); fail('taken'); } else if (m.type === 'ERROR') { clearTimeout(t); fail('error'); } }; }); }
+function ntfyOpen(addr, onMsg) { return new Promise((resolve, reject) => { let es, done = false; const t = setTimeout(() => { if (!done) { done = true; try { es && es.close(); } catch (e) {} reject('timeout'); } }, 9000);
+  try { es = new EventSource(`https://ntfy.sh/${addr}/sse`); } catch (e) { clearTimeout(t); reject('blocked'); return; }
+  const ch = { name: 'B', send: (dst, msg) => { try { fetch(`https://ntfy.sh/${dst}`, { method: 'POST', body: JSON.stringify({ ...msg, from: addr }) }).catch(() => {}); } catch (e) {} }, close: () => { try { es.close(); } catch (e) {} } };
+  es.onopen = () => { if (!done) { done = true; clearTimeout(t); resolve(ch); } };
+  es.onmessage = (ev) => { let o; try { o = JSON.parse(ev.data); } catch (e) { return; } if (o && o.event === 'message' && o.message) { let m; try { m = JSON.parse(o.message); } catch (e) { return; } if (m && m.k) onMsg({ ...m, via: 'B' }); } };
+  es.onerror = () => { if (!done) { done = true; clearTimeout(t); try { es.close(); } catch (e) {} reject('blocked'); } }; }); }
+async function openBoth(a, b, onMsg) { const res = await Promise.allSettled([sigOpen(a, onMsg), ntfyOpen(b, onMsg)]); return { A: res[0].status === 'fulfilled' ? res[0].value : null, B: res[1].status === 'fulfilled' ? res[1].value : null, whyA: res[0].reason }; }
+const gathered = (pc) => new Promise((res) => { if (pc.iceGatheringState === 'complete') return res(); const t = setTimeout(res, 3000); pc.addEventListener('icegatheringstatechange', () => { if (pc.iceGatheringState === 'complete') { clearTimeout(t); res(); } }); });
+const closeChannels = () => { for (const c of MP.channels) try { c.close(); } catch (e) {} MP.channels = []; };
+const mpStatus = (t) => { MP.st = t; const el = $('#mpStatus'); if (el) el.textContent = t; };
+const NET_HELP = " If it won't connect, your network may block it (common on school WiFi), or try the GitHub site in Chrome.";
+const sendTo = (peer, o) => { try { if (peer && peer.dc && peer.dc.readyState === 'open') peer.dc.send(JSON.stringify(o)); } catch (e) {} };
+const toHost = (o) => { try { if (MP.dc && MP.dc.readyState === 'open') MP.dc.send(JSON.stringify(o)); } catch (e) {} };
+const broadcast = (o) => { for (const q of MP.peers) sendTo(q, o); };
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+
+async function mpHost() {
+  if (typeof RTCPeerConnection === 'undefined') return mpStatus("This browser can't do online play.");
+  mpReset(); MP.role = 'host'; MP.peers = []; MP.dealerGid = 'host'; lobbySheet(); mpStatus('Opening a room…');
+  const onMsg = async (m) => {
+    if (MP.role !== 'host' || !m.gid) return; const ch = MP.channels.find((c) => c.name === m.via);
+    if (m.k === 'knock') {
+      if (MP.on || (MP.peers.length >= 5 && !MP.peers.some((q) => q.gid === m.gid))) { ch && ch.send(m.from, { k: 'busy', gid: m.gid }); return; }
+      let peer = MP.peers.find((q) => q.gid === m.gid);
+      if (!peer) { peer = { gid: m.gid, name: 'Guest', pc: new RTCPeerConnection({ iceServers: ICE }), open: false }; MP.peers.push(peer);
+        const dc = peer.pc.createDataChannel('bj', { ordered: true }); peer.dc = dc;
+        dc.onopen = () => { peer.open = true; lobbySheet(); }; dc.onclose = () => peerGone(peer);
+        dc.onmessage = (ev) => { let x; try { x = JSON.parse(ev.data); } catch (e) { return; } hostGot(peer, x); };
+        await peer.pc.setLocalDescription(await peer.pc.createOffer()); await gathered(peer.pc); }
+      ch && ch.send(m.from, { k: 'offer', gid: m.gid, sdp: peer.pc.localDescription.sdp });
+    } else if (m.k === 'answer') { const peer = MP.peers.find((q) => q.gid === m.gid); if (peer && !peer.pc.remoteDescription) try { await peer.pc.setRemoteDescription({ type: 'answer', sdp: m.sdp }); } catch (e) {} }
+  };
+  let code = null, opened = null;
+  for (let tries = 0; tries < 5 && !code; tries++) { const c = randCode(); opened = await openBoth(hostAddr.A(c), hostAddr.B(c), onMsg);
+    if (MP.role !== 'host') { for (const x of [opened.A, opened.B]) x && x.close(); return; }
+    if (!opened.A && opened.whyA === 'taken') { opened.B && opened.B.close(); continue; } if (!opened.A && !opened.B) { mpStatus("Couldn't reach the matchmaking services." + NET_HELP); return; } code = c; }
+  if (!code) return mpStatus("Couldn't get a free room code. Try again.");
+  MP.channels = [opened.A, opened.B].filter(Boolean); MP.code = code; lobbySheet(); mpStatus('Waiting for friends to join…');
+}
+async function mpJoin(code) {
+  code = code.toUpperCase().replace(/[^A-Z0-9]/g, ''); if (code.length !== 4) return mpStatus('Room codes have 4 letters.');
+  if (typeof RTCPeerConnection === 'undefined') return mpStatus("This browser can't do online play.");
+  mpReset(); MP.role = 'guest'; MP.code = code; const gid = Math.random().toString(36).slice(2, 12); const pc = new RTCPeerConnection({ iceServers: ICE }); MP.pc = pc;
+  pc.ondatachannel = (e) => { const dc = e.channel; MP.dc = dc; dc.onopen = () => { closeChannels(); dc.send(JSON.stringify({ t: 'hello', name: MP.name || 'Guest' })); mpStatus('Connected! Waiting for the host to start…'); };
+    dc.onclose = () => { if (MP.role === 'guest') mpLeave('The host left the table.'); }; dc.onmessage = (ev) => { let x; try { x = JSON.parse(ev.data); } catch (e) { return; } guestGot(x); }; };
+  let got = false;
+  const onMsg = async (m) => { if (MP.role !== 'guest' || m.gid !== gid) return;
+    if (m.k === 'busy') { mpStatus('That table is full or already playing.'); got = true; return; }
+    if (m.k === 'offer' && !got) { got = true; mpStatus('Table found! Connecting…');
+      try { await pc.setRemoteDescription({ type: 'offer', sdp: m.sdp }); await pc.setLocalDescription(await pc.createAnswer()); await gathered(pc);
+        for (const ch of MP.channels) ch.send(ch.name === 'A' ? hostAddr.A(code) : hostAddr.B(code), { k: 'answer', gid, sdp: pc.localDescription.sdp }); } catch (e) { mpStatus('Something went wrong: ' + e.message); } } };
+  mpStatus('Connecting to matchmaking…'); const opened = await openBoth('otm-bjg-' + gid, 'otmbj1-g-' + gid, onMsg);
+  MP.channels = [opened.A, opened.B].filter(Boolean); if (!MP.channels.length) return mpStatus("Couldn't reach the matchmaking services." + NET_HELP);
+  mpStatus(`Looking for table ${code}…`); let knocks = 0;
+  const knock = () => { if (MP.role !== 'guest' || got) return; if (++knocks > 6) return mpStatus(`No table found with code ${code}. Check the code with your friend.` + NET_HELP);
+    for (const ch of MP.channels) ch.send(ch.name === 'A' ? hostAddr.A(code) : hostAddr.B(code), { k: 'knock', gid, from: ch.name === 'A' ? 'otm-bjg-' + gid : 'otmbj1-g-' + gid }); setTimeout(knock, 2500); };
+  knock();
+}
+function mpReset() { closeChannels(); for (const q of MP.peers || []) try { q.pc.close(); } catch (e) {} try { MP.pc && MP.pc.close(); } catch (e) {} Object.assign(MP, { on: false, role: null, code: '', st: '', peers: [], pc: null, dc: null, wait: new Map(), view: null, log: [] }); TB = null; }
+function mpLeave(msg) { if (MP.role === 'host') broadcast({ t: 'bye' }); mpReset(); $('#mp').hidden = true; closeSheet(); if (msg) toast(msg); }
+
+// ================= the table (host runs the game; everyone draws it) =================
+let TB = null; // host's table state
+const val = (id) => { const r = id % 13; return r === 0 ? 1 : r >= 9 ? 10 : r + 1; };
+function tot(ids) { let t = 0, a = false; for (const id of ids) { if (id == null) continue; t += val(id); if (id % 13 === 0) a = true; } const soft = a && t + 10 <= 21; return { t: soft ? t + 10 : t, soft }; }
+const isBJ = (h) => h.cards.length === 2 && !h.split && tot(h.cards).t === 21;
+const players = () => TB.seats.filter((s, i) => i !== TB.dealer);
+const dealerSeat = () => TB.seats[TB.dealer];
+function hostAsk(seat, msg) { if (!seat.peer) return Promise.resolve(cryptoHandle(msg)); if (!seat.peer.open) return Promise.resolve(null);
+  return new Promise((res) => { const rid = ++MP.rid; MP.wait.set(rid, { peer: seat.peer, res }); sendTo(seat.peer, { ...msg, rid }); setTimeout(() => { if (MP.wait.has(rid)) { MP.wait.delete(rid); res(null); } }, 45000); }); }
+const crew = () => TB.seats.filter((s) => !s.gone); // everyone at the table locks and unlocks cards
+function hostGot(peer, x) {
+  if (x.t === 'hello') { peer.name = String(x.name || 'Guest').slice(0, 16); lobbySheet(); }
+  else if (x.t === 're') { const w = MP.wait.get(x.rid); if (w && w.peer === peer) { MP.wait.delete(x.rid); w.res(x.data); } }
+  else if (x.t === 'act' && TB) { const i = TB.seats.findIndex((s) => s.peer === peer); if (i >= 0) hostAct(i, x.a || {}); }
+}
+function peerGone(peer) {
+  peer.open = false; for (const [rid, w] of MP.wait) if (w.peer === peer) { MP.wait.delete(rid); w.res(null); }
+  if (TB) { const s = TB.seats.find((q) => q.peer === peer); if (s) { s.gone = true; TB.msg = s.name + ' left the table.'; if (TB.seats.indexOf(s) === TB.dealer) { TB.msg = 'The dealer left, so the table closed.'; push(); setTimeout(() => mpLeave('The dealer left the table.'), 1500); return; } TB.shoe = null; if (TB.phase === 'play' || TB.phase === 'dealer' || TB.phase === 'dealing') abortRound(); else push(); } }
+  else { MP.peers = MP.peers.filter((q) => q !== peer); lobbySheet(); }
+}
+function mpStart() {
+  if (MP.role !== 'host' || MP.on) return; const ready = MP.peers.filter((q) => q.open); if (!ready.length) return mpStatus('Wait for at least one friend to join.');
+  closeChannels(); MP.peers = ready; MP.on = true; MP.mySeat = 0;
+  const seats = [{ name: MP.name || 'Host', peer: null, gid: 'host' }, ...ready.map((q) => ({ name: q.name, peer: q, gid: q.gid }))];
+  const dealer = Math.max(0, seats.findIndex((s) => s.gid === MP.dealerGid));
+  TB = { code: MP.code, rule: MP.rule, dealer, round: 0, phase: 'bet', msg: 'Place your bets!', turn: null, dcards: [], hole: null, shoe: null, pos: 0,
+    seats: seats.map((s, i) => ({ ...s, chips: i === dealer ? BANK : START_CHIPS, bet: 0, ready: false, hands: [], net: 0 })) };
+  ready.forEach((q, i) => sendTo(q, { t: 'start', seat: i + 1 })); closeSheet(); showTable(); push();
+}
+// public snapshot: holds no secrets (locked cards are just null)
+function snap() { return { t: 'state', T: { code: TB.code, rule: TB.rule, dealer: TB.dealer, round: TB.round, phase: TB.phase, msg: TB.msg, turn: TB.turn, dready: !!TB.dready, dcards: TB.dcards.slice(), left: TB.shoe ? SHOE - TB.pos : 0,
+  seats: TB.seats.map((s) => ({ name: s.name, chips: s.chips, bet: s.bet, ready: s.ready, gone: !!s.gone, net: s.net, hands: s.hands.map((h) => ({ cards: h.cards.slice(), bet: h.bet, done: h.done, res: h.res || '', pay: h.pay || 0, doubled: !!h.doubled, split: !!h.split })) })) } }; }
+let pushT = 0; function push() { if (!TB) return; clearTimeout(pushT); pushT = setTimeout(() => { if (!TB) return; const s = snap(); broadcast(s); MP.view = s.T; draw(); }, 0); }
+
+// ---- shoe: everyone locks and scrambles the cards; then cards are unlocked one at a time, in order ----
+async function newShoe() {
+  TB.msg = 'Shuffling: everyone locks and scrambles the shoe…'; push();
+  for (const s of crew()) if ((await hostAsk(s, { t: 'kx' })) !== 'ok') throw 'gone';
+  let deck = CARD.map((v) => v.toString(16));
+  for (const s of crew()) { deck = await hostAsk(s, { t: 'shuffle', deck }); if (!deck || deck.length !== SHOE || new Set(deck).size !== SHOE) throw 'gone'; }
+  TB.shoe = deck; TB.pos = 0; TB.round = TB.round || 0; MP.log.push(`New shoe: shuffled and locked by ${crew().map((s) => s.name).join(', ')}.`);
+}
+async function unlock(items) { // items: [{pos, hole?}] -> card ids (null for a hole card that stays locked)
+  let list = items.map((it) => ({ pos: it.pos, hole: !!it.hole, v: TB.shoe[it.pos] }));
+  for (const s of crew()) { const out = await hostAsk(s, { t: 'strip', items: list }); if (!out || out.length !== list.length) throw 'gone'; list = out; }
+  return list.map((it) => { if (it.hole) return null; const id = CARDIDX.get(it.v); if (id == null) throw 'bad'; return id; });
+}
+const nextCards = async (n) => { const items = []; for (let i = 0; i < n; i++) items.push({ pos: TB.pos++ }); return unlock(items); };
+function abortRound() {
+  for (const s of TB.seats) { for (const h of s.hands) if (TB.seats.indexOf(s) !== TB.dealer) s.chips += h.bet; s.hands = []; s.bet = 0; s.ready = false; }
+  TB.dcards = []; TB.hole = null; TB.turn = null; TB.shoe = null; TB.phase = 'bet'; TB.msg = 'Hand cancelled because someone left. All bets were returned.'; push();
+}
+// ---- actions (host checks every one) ----
+const MIN_BET = 10;
+let turnTimer = 0;
+async function hostAct(i, a) {
+  const s = TB.seats[i]; if (!s || s.gone) return; const isDealer = i === TB.dealer;
+  if (a.t === 'bet' && TB.phase === 'bet' && !isDealer) { const amt = Math.floor(+a.amount || 0); if (amt >= MIN_BET && amt <= s.chips) { s.bet = amt; s.ready = true; } else if (amt === 0) { s.bet = 0; s.ready = false; } return push(); }
+  if (a.t === 'rebuy' && TB.phase === 'bet' && !isDealer && s.chips < MIN_BET) { s.chips += START_CHIPS; s.net -= START_CHIPS; TB.msg = `${s.name} took ${START_CHIPS} more chips.`; return push(); }
+  if (a.t === 'deal' && TB.phase === 'bet' && isDealer) return dealRound();
+  if (a.t === 'next' && TB.phase === 'done' && isDealer) return nextRound();
+  if (TB.phase === 'play' && TB.turn && TB.turn.s === i && !isDealer) return playerMove(s, a.t);
+  if (TB.phase === 'dealer' && isDealer && TB.dready) return dealerMove(a.t);
+}
+async function dealRound() {
+  const inPlay = players().filter((s) => !s.gone && s.ready && s.bet >= MIN_BET && s.bet <= s.chips); if (!inPlay.length) { TB.msg = 'Nobody has bet yet.'; return push(); }
+  TB.phase = 'dealing'; TB.round++; TB.dcards = []; TB.hole = null; TB.turn = null; TB.dready = false;
+  for (const s of TB.seats) s.hands = [];
+  for (const s of inPlay) { s.chips -= s.bet; s.hands = [{ cards: [], bet: s.bet, done: false }]; }
+  try {
+    if (!TB.shoe || SHOE - TB.pos < 8 + inPlay.length * 6) await newShoe();
+    TB.msg = 'Dealing…'; push();
+    // deal like a real table: one card to each player, dealer face up, second card to each player, dealer face down
+    const items = []; for (const s of inPlay) items.push({ pos: TB.pos++, to: s }); items.push({ pos: TB.pos++, to: 'd' });
+    for (const s of inPlay) items.push({ pos: TB.pos++, to: s }); items.push({ pos: TB.pos++, to: 'd', hole: true });
+    const ids = await unlock(items);
+    for (let k = 0; k < items.length; k++) { const it = items[k]; if (it.to === 'd') { TB.dcards.push(ids[k]); if (it.hole) TB.hole = it.pos; } else it.to.hands[0].cards.push(ids[k]); push(); await sleep(260); }
+    for (const s of inPlay) if (isBJ(s.hands[0])) { s.hands[0].done = true; s.hands[0].res = 'Blackjack!'; }
+    TB.phase = 'play'; nextTurn();
+  } catch (e) { abortRound(); }
+}
+function nextTurn() {
+  clearTimeout(turnTimer);
+  for (const s of TB.seats) { const i = TB.seats.indexOf(s); if (i === TB.dealer) continue; const h = s.hands.findIndex((h) => !h.done); if (h >= 0 && !s.gone) { TB.turn = { s: i, h }; TB.msg = `${s.name}'s turn`; push(); turnTimer = setTimeout(() => { if (TB && TB.turn && TB.turn.s === i) playerMove(s, 'stand', true); }, 60000); return; } }
+  TB.turn = null; dealerTurn();
+}
+let busyMove = false;
+async function playerMove(s, t, auto) {
+  if (busyMove) return; const h = s.hands[TB.turn.h]; if (!h || h.done) return; busyMove = true;
+  try {
+    if (t === 'hit') { const [id] = await nextCards(1); h.cards.push(id); if (tot(h.cards).t >= 21) h.done = true; }
+    else if (t === 'stand') { h.done = true; if (auto) TB.msg = `${s.name} ran out of time and stands.`; }
+    else if (t === 'double') { if (h.cards.length !== 2 || s.chips < h.bet) return; s.chips -= h.bet; h.bet *= 2; h.doubled = true; const [id] = await nextCards(1); h.cards.push(id); h.done = true; }
+    else if (t === 'split') { if (h.cards.length !== 2 || val(h.cards[0]) !== val(h.cards[1]) || s.hands.length >= 4 || s.chips < h.bet) return;
+      s.chips -= h.bet; const aces = h.cards[0] % 13 === 0; const h2 = { cards: [h.cards.pop()], bet: h.bet, done: false, split: true }; h.split = true; s.hands.splice(TB.turn.h + 1, 0, h2);
+      const [a, b] = await nextCards(2); h.cards.push(a); h2.cards.push(b); if (aces) { h.done = h2.done = true; } else { if (tot(h.cards).t === 21) h.done = true; if (tot(h2.cards).t === 21) h2.done = true; } }
+    else return;
+  } catch (e) { busyMove = false; return abortRound(); }
+  busyMove = false; push(); if (h.done || s.hands[TB.turn.h].done) nextTurn(); else { clearTimeout(turnTimer); const i = TB.seats.indexOf(s); turnTimer = setTimeout(() => { if (TB && TB.turn && TB.turn.s === i) playerMove(s, 'stand', true); }, 60000); }
+}
+const mustHit = () => { const { t } = tot(TB.dcards); return t < 17; };
+async function dealerTurn() {
+  TB.phase = 'dealer'; TB.msg = 'The dealer turns over the hole card…'; push(); await sleep(400);
+  try { const [id] = await unlock([{ pos: TB.hole }]); TB.dcards[1] = id; TB.hole = null; } catch (e) { return abortRound(); }
+  push(); await sleep(500);
+  const live = players().some((s) => s.hands.some((h) => tot(h.cards).t <= 21 && !isBJ(h)));
+  if (!live || tot(TB.dcards).t === 21) return settle();
+  TB.dready = true; TB.msg = `${dealerSeat().name} is playing the dealer's hand`; push(); dealerTimer();
+}
+let dTimer = 0; function dealerTimer() { clearTimeout(dTimer); dTimer = setTimeout(() => { if (TB && TB.phase === 'dealer' && TB.dready) dealerMove(mustHit() ? 'hit' : 'stand', true); }, TB.rule === 'casino' ? 20000 : 60000); }
+async function dealerMove(t, auto) {
+  if (busyMove || !TB.dready) return; const { t: total } = tot(TB.dcards);
+  if (TB.rule === 'casino') t = total < 17 ? 'hit' : 'stand'; // casino rules: the dealer has no choice
+  if (t === 'hit' && total < 21) { busyMove = true; try { const [id] = await nextCards(1); TB.dcards.push(id); } catch (e) { busyMove = false; return abortRound(); } busyMove = false; push(); if (tot(TB.dcards).t >= 21) return settle(); dealerTimer(); return; }
+  if (t === 'stand' || total >= 21) return settle();
+}
+function settle() {
+  clearTimeout(dTimer); TB.dready = false; const d = tot(TB.dcards).t, dBJ = TB.dcards.length === 2 && d === 21, bank = dealerSeat(); let lines = [];
+  for (const s of players()) {
+    if (!s.hands.length) continue; let got = 0, staked = 0;
+    for (const h of s.hands) {
+      const p = tot(h.cards).t, bj = isBJ(h); staked += h.bet; let pay = 0, res;
+      if (dBJ) { // no peek at the hole card, so if the dealer has blackjack you only lose your original bet
+        if (bj) { pay = h.bet; res = 'Push'; } else { const orig = h.doubled ? h.bet / 2 : h.bet; pay = h.split && s.hands.indexOf(h) > 0 ? h.bet : h.bet - orig; res = 'Dealer blackjack'; } }
+      else if (bj) { pay = h.bet * 2.5; res = 'Blackjack!'; }
+      else if (p > 21) res = 'Bust';
+      else if (d > 21) { pay = h.bet * 2; res = 'Win'; }
+      else if (p > d) { pay = h.bet * 2; res = 'Win'; }
+      else if (p === d) { pay = h.bet; res = 'Push'; }
+      else res = 'Lose';
+      pay = Math.floor(pay); h.res = res; h.pay = pay - h.bet; got += pay;
+    }
+    s.chips += got; bank.chips -= got - staked; s.net += got - staked; lines.push(`${s.name} ${got - staked >= 0 ? '+' : ''}${got - staked}`);
+    s.ready = false; s.bet = Math.min(s.bet, s.chips);
+  }
+  TB.phase = 'done'; TB.turn = null; TB.msg = `Dealer ${d > 21 ? 'busts' : dBJ ? 'has blackjack' : 'has ' + d}. ${lines.join(' · ')}`; MP.log.push(`Round ${TB.round}: ${TB.msg}`); push();
+  clearTimeout(dTimer); dTimer = setTimeout(() => { if (TB && TB.phase === 'done') nextRound(); }, 12000);
+}
+function nextRound() { clearTimeout(dTimer); for (const s of TB.seats) { s.hands = []; s.ready = false; } TB.dcards = []; TB.hole = null; TB.phase = 'bet'; TB.msg = 'Place your bets!'; push(); }
+
+// ---- guest side ----
+function guestGot(x) {
+  if (x.rid) { Promise.resolve(cryptoHandle(x)).then((data) => toHost({ t: 're', rid: x.rid, data })); return; }
+  if (x.t === 'start') { MP.on = true; MP.mySeat = x.seat; closeSheet(); showTable(); return; }
+  if (x.t === 'state') { MP.view = x.T; draw(); return; }
+  if (x.t === 'bye') mpLeave('The host closed the table.');
+}
+const send = (a) => { if (MP.role === 'host') hostAct(0, a); else toHost({ t: 'act', a }); };
+
+// ================= drawing the table =================
+let myBet = 0, betRound = -1;
+function cardEl(id) { const el = document.createElement('div'); el.className = 'card' + (id == null ? ' down' : ''); el.innerHTML = faceHTML(id == null ? 0 : id); return el; }
+const seen = new Set();
+function handEl(cards, key) { const box = document.createElement('div'); box.className = 'hand'; cards.forEach((id, k) => { const el = cardEl(id); const kk = key + ':' + k + ':' + id; if (!seen.has(kk)) { seen.add(kk); el.classList.add('pop'); } box.append(el); }); return box; }
+const totTxt = (cards) => { if (!cards.length) return ''; const { t, soft } = tot(cards); return cards.includes(null) ? String(t) : soft && t < 21 ? `${t - 10}/${t}` : String(t); };
+function showTable() { $('#mp').hidden = false; myBet = 0; draw(); }
+function draw() {
+  const V = MP.view; if (!V || $('#mp').hidden) return; const me = MP.mySeat, iDeal = me === V.dealer, mine = V.seats[me];
+  if (V.phase === 'bet' && !mine.hands.length && seen.size > 400) seen.clear();
+  $('#mpCode').textContent = 'Table ' + V.code; $('#mpRule').textContent = V.rule === 'casino' ? 'Dealer: casino rules (hits to 16, stands on 17)' : 'Dealer: free play';
+  const D = V.seats[V.dealer]; $('#mpDealer').innerHTML = `<div class="mpn">🎩 ${esc(D.name)}${iDeal ? ' (you)' : ''} <span>Bank ${fmt(D.chips)}</span></div>`;
+  const dh = handEl(V.dcards, 'd' + V.round); $('#mpDealer').append(dh); if (V.dcards.length) { const tt = document.createElement('div'); tt.className = 'mpt'; tt.textContent = totTxt(V.dcards); $('#mpDealer').append(tt); }
+  $('#mpMsg').textContent = V.msg || ''; $('#mpLeft').textContent = V.left ? `${V.left} cards left in the shoe` : '';
+  const seats = $('#mpSeats'); seats.innerHTML = '';
+  V.seats.forEach((s, i) => { if (i === V.dealer) return; const el = document.createElement('div'); el.className = 'mps' + (i === me ? ' me' : '') + (V.turn && V.turn.s === i ? ' turn' : '') + (s.gone ? ' gone' : '');
+    el.innerHTML = `<div class="mpn">${esc(s.name)}${i === me ? ' (you)' : ''}</div><div class="mpc">🪙 ${fmt(s.chips)}${V.phase === 'bet' ? (s.ready ? ` · bet ${fmt(s.bet)} ✓` : ' · betting…') : ''}</div>`;
+    s.hands.forEach((h, k) => { const w = document.createElement('div'); w.className = 'mph' + (V.turn && V.turn.s === i && V.turn.h === k ? ' on' : ''); w.append(handEl(h.cards, `p${V.round}:${i}:${k}`));
+      const lab = document.createElement('div'); lab.className = 'mpl'; lab.innerHTML = `<b>${totTxt(h.cards)}</b> · ${fmt(h.bet)}${h.doubled ? ' (doubled)' : ''}${h.res ? ` · <i class="${/Win|Blackjack!/.test(h.res) && !/Dealer/.test(h.res) ? 'w' : h.res === 'Push' ? 'p' : 'l'}">${esc(h.res)}${h.pay > 0 ? ' +' + fmt(h.pay) : ''}</i>` : ''}`; w.append(lab); el.append(w); });
+    seats.append(el); });
+  // my controls
+  const bar = $('#mpBar'); let html = '';
+  if (iDeal) {
+    if (V.phase === 'bet') { const n = V.seats.filter((s, i) => i !== V.dealer && s.ready && !s.gone).length; html = `<div class="mpi">You're the dealer. ${n ? `${n} player${n > 1 ? 's are' : ' is'} ready.` : 'Waiting for players to bet…'}</div><button class="btn deal" id="mpDeal" ${n ? '' : 'disabled'}>Deal</button>`; }
+    else if (V.phase === 'dealer' && V.dready) { const t = tot(V.dcards).t;
+      html = V.rule === 'casino' ? `<div class="mpi">Casino rules: ${t < 17 ? 'you must hit on ' + t : 'you must stand on ' + t}.</div><button class="btn ${t < 17 ? 'hit' : 'stand'}" id="mpD${t < 17 ? 'Hit' : 'Stand'}">${t < 17 ? 'Hit' : 'Stand'}</button>`
+        : `<div class="mpi">Free play: hit or stand, your choice.</div><button class="btn stand" id="mpDStand">Stand</button><button class="btn hit" id="mpDHit">Hit</button>`; }
+    else if (V.phase === 'done') html = `<button class="btn deal" id="mpNext">Next round</button>`;
+    else html = `<div class="mpi">${V.phase === 'play' ? 'Players are playing their hands…' : '…'}</div>`;
+  } else if (!mine.gone) {
+    if (V.phase === 'bet') {
+      if (mine.chips < MIN_BET) html = `<div class="mpi">You're out of chips.</div><button class="btn deal" id="mpRebuy">Get ${START_CHIPS} more</button>`;
+      else { if (betRound !== V.round) { betRound = V.round; myBet = Math.min(Math.max(mine.bet || 50, MIN_BET), mine.chips); } if (myBet > mine.chips) myBet = mine.chips;
+        html = `<div class="mpchips">${[10, 25, 100, 500].map((v) => `<button class="chip" data-v="${v}" style="--c:${chipColor(v)}">${short(v)}</button>`).join('')}</div><div class="mpi">Bet <b>${fmt(myBet)}</b></div><button class="btn clear" id="mpClr">Clear</button><button class="btn ${mine.ready ? 'clear' : 'deal'}" id="mpReady" ${!mine.ready && myBet < MIN_BET ? 'disabled' : ''}>${mine.ready ? 'Change bet' : 'Ready'}</button>`; }
+    } else if (V.phase === 'play' && V.turn && V.turn.s === me) { const h = mine.hands[V.turn.h];
+      const canD = h.cards.length === 2 && mine.chips >= h.bet, canS = h.cards.length === 2 && val(h.cards[0]) === val(h.cards[1]) && mine.hands.length < 4 && mine.chips >= h.bet;
+      html = `<button class="btn stand" id="mpStand">Stand</button>${canS ? '<button class="btn split" id="mpSplit">Split</button>' : ''}${canD ? '<button class="btn double" id="mpDouble">Double</button>' : ''}<button class="btn hit" id="mpHit">Hit</button>`; }
+    else html = `<div class="mpi">${V.phase === 'bet' ? 'Waiting for the dealer…' : V.phase === 'done' ? 'Waiting for the next round…' : V.turn ? `Waiting for ${esc(V.seats[V.turn.s].name)}…` : 'Watching the dealer…'}</div>`;
+  }
+  bar.innerHTML = html;
+  const on = (id, fn) => { const b = $('#' + id); if (b) b.onclick = fn; };
+  on('mpDeal', () => send({ t: 'deal' })); on('mpNext', () => send({ t: 'next' })); on('mpDHit', () => send({ t: 'hit' })); on('mpDStand', () => send({ t: 'stand' }));
+  on('mpHit', () => send({ t: 'hit' })); on('mpStand', () => send({ t: 'stand' })); on('mpDouble', () => send({ t: 'double' })); on('mpSplit', () => send({ t: 'split' }));
+  on('mpRebuy', () => send({ t: 'rebuy' })); on('mpClr', () => { myBet = 0; if (mine.ready) send({ t: 'bet', amount: 0 }); draw(); });
+  on('mpReady', () => send(mine.ready ? { t: 'bet', amount: 0 } : { t: 'bet', amount: myBet }));
+  bar.querySelectorAll('.chip').forEach((b) => (b.onclick = () => { if (mine.ready) return toast('Press Change bet first.'); myBet = Math.min(mine.chips, myBet + +b.dataset.v); draw(); }));
+}
+function lobbySheet() {
+  const host = MP.role === 'host', list = host ? [{ name: (MP.name || 'Host') + ' (you, host)', open: true, gid: 'host' }, ...MP.peers] : [];
+  if (!host) return openSheet('Join a table', `<span class="lab">Room code from the host</span><input type="text" id="mpCodeIn" maxlength="4" autocomplete="off" spellcheck="false" style="font-size:28px;letter-spacing:.3em;text-transform:uppercase;text-align:center;width:100%">
+    <p><button class="sbtn big" id="mpJoinGo">Join</button></p><button class="sbtn" id="mpCancel">Cancel</button><p id="mpStatus">${esc(MP.st || '')}</p>`);
+  openSheet('Your table', `${MP.code ? `<span class="lab">Room code: friends open Fair Blackjack, tap 👥 → Join, and type it</span><div style="font:56px var(--num);letter-spacing:.15em;text-align:center;color:var(--gold)">${MP.code}</div>` : ''}
+    <h3>Who's the dealer? <small>(tap a name)</small></h3><div class="mpl2">${list.map((q) => `<button class="sbtn${MP.dealerGid === q.gid ? ' on' : ''}" data-dealer="${q.gid}">${MP.dealerGid === q.gid ? '🎩 ' : ''}${esc(q.name)}${q.open ? '' : ' (connecting…)'}</button>`).join('')}</div>
+    <h3>Dealer rules</h3><div class="mpl2"><button class="sbtn${MP.rule === 'casino' ? ' on' : ''}" data-rule="casino">Casino: hits to 16, stands on 17</button><button class="sbtn${MP.rule === 'free' ? ' on' : ''}" data-rule="free">Free play: the dealer decides</button></div>
+    <p class="mpsmall">The dealer is the house: they start with a ${fmt(BANK)} chip bank and win what the players lose. Players start with ${fmt(START_CHIPS)}. Up to 6 people.</p>
+    <button class="sbtn big" id="mpGo" ${MP.peers.some((q) => q.open) ? '' : 'disabled'}>Start the game</button><button class="sbtn" id="mpCancel">Cancel</button><p id="mpStatus">${esc(MP.st || '')}</p>`);
+}
+function friendsSheet() {
+  if (MP.on) return openSheet('Play with friends', `<p>You're at table <b>${esc(MP.code)}</b>.</p><button class="sbtn" id="mpFair">How the cards stay fair</button> <button class="sbtn" id="mpLeave">Leave the table</button>`);
+  if (MP.role) return lobbySheet();
+  openSheet('Play with friends', `<p>One person is the dealer and everyone else plays against them, each on their own device. 2 to 6 people.</p>
+    <span class="lab">Your name</span><input type="text" id="mpName" maxlength="16" value="${esc(MP.name)}" autocomplete="off" placeholder="Your name" style="width:100%;font-size:18px">
+    <p><button class="sbtn big" id="mpHostB">Host a table</button></p><p><button class="sbtn" id="mpJoinB">Join a table</button></p>
+    <p class="mpsmall">This doesn't touch your solo run or your record. Works on the OTM ARCADE site.</p>`);
+}
+function fairMP() { openSheet('How the cards stay fair', `<p>The shoe (2 decks) uses <b>mental poker</b>, so nobody at the table can see or choose the cards: not the dealer, not the host, and not someone using the developer tools.</p>
+  <ol><li><b>Shuffle:</b> the shoe goes around the table. Everyone locks every card with their own secret key (1024-bit commutative encryption) and scrambles the order. One honest shuffle is enough to make it random.</li>
+  <li><b>Dealing:</b> a card becomes readable only when everyone unlocks it together. Every device refuses to unlock cards out of order, so nobody can peek at the next card.</li>
+  <li><b>Hole card:</b> the dealer's face-down card stays locked by everyone until all the players have finished. Even the dealer doesn't know it, so it's dealt "no peek": if the dealer has blackjack, you only lose your original bet.</li></ol>
+  <h3>This table</h3>${MP.log.length ? `<div class="hands">${MP.log.slice(-30).map(esc).join('<br>')}</div>` : '<p>Rounds will show up here.</p>'}`); }
+// ---- wiring ----
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.id === 'mpBtn') return friendsSheet();
+  if (t.id === 'mpHostB' || t.id === 'mpJoinB') { const nm = $('#mpName').value.trim(); if (!nm) { $('#mpName').focus(); $('#mpName').placeholder = 'Type a name first'; return; } MP.name = nm; try { localStorage.setItem(NAMEKEY, nm); } catch (er) {}
+    if (t.id === 'mpHostB') mpHost(); else { mpReset(); MP.role = 'guest'; lobbySheet(); MP.role = null; setTimeout(() => $('#mpCodeIn') && $('#mpCodeIn').focus(), 50); } return; }
+  if (t.id === 'mpJoinGo') return mpJoin($('#mpCodeIn').value);
+  if (t.id === 'mpGo') return mpStart();
+  if (t.id === 'mpCancel') { mpReset(); closeSheet(); return; }
+  if (t.id === 'mpLeave' || t.id === 'mpExit') { if (t.id === 'mpExit' && !t.dataset.sure) { t.dataset.sure = 1; t.textContent = 'Tap again to leave'; setTimeout(() => { t.textContent = '← Leave'; delete t.dataset.sure; }, 2500); return; } return mpLeave('You left the table.'); }
+  if (t.id === 'mpFair' || t.id === 'mpFairTop') return fairMP();
+  if (t.dataset.dealer && MP.role === 'host') { MP.dealerGid = t.dataset.dealer; return lobbySheet(); }
+  if (t.dataset.rule && MP.role === 'host') { MP.rule = t.dataset.rule; return lobbySheet(); }
+});
+window.__bjmp = { MP, get TB() { return TB; }, hostAct, cryptoHandle, draw, tot }; // for testing
+})();
+
 }
 </script>
 </body>
